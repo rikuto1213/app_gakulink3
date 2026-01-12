@@ -10,8 +10,21 @@ import {
   Platform,
   Alert,
 } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+// import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
+
+// 一時的なプレースホルダー - 開発ビルドが必要
+const MapPlaceholder = () => (
+  <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+    <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 10 }}>
+      🗺️ マップ機能
+    </Text>
+    <Text style={{ textAlign: 'center', color: '#666' }}>
+      マップ機能を使用するには開発ビルドが必要です。{'\n'}
+      EAS Buildでビルドしてください。
+    </Text>
+  </View>
+);
 
 const { width, height } = Dimensions.get('window');
 
@@ -110,7 +123,9 @@ export default function MapScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* 地図 */}
+      {/* 地図プレースホルダー */}
+      <MapPlaceholder />
+      {/* 
       <MapView
         provider={PROVIDER_GOOGLE}
         style={styles.map}
@@ -142,6 +157,7 @@ export default function MapScreen() {
           </Marker>
         ))}
       </MapView>
+      */}
 
       {/* ヘッダー */}
       <View style={styles.header}>
