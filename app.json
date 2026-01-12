@@ -16,6 +16,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.gakulink.app",
+      "buildNumber": "2",
       "config": {
         "googleMapsApiKey": "AIzaSyCbkDf6pvsx9Sq_zyvrMVcWVa45OlIvWFs"
       },
