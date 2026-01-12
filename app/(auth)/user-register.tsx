@@ -49,7 +49,7 @@ export default function UserRegisterScreen() {
         { text: 'OK', onPress: () => router.replace('/(user)/stores') }
       ]);
     } catch (error) {
-      Alert.alert('エラー', '登録に失敗しました');
+      Alert.alert('エラーです', '登録に失敗しました');
     } finally {
       setLoading(false);
     }
