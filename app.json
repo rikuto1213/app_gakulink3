@@ -63,6 +63,14 @@
         {
           "locationAlwaysAndWhenInUsePermission": "このアプリは近くの店舗を表示するために位置情報を使用します。"
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "static"
+          }
+        }
       ]
     ],
     "experiments": {
