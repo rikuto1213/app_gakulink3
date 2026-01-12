@@ -71,8 +71,7 @@
             "useFrameworks": "static"
           }
         }
-      ],
-      "@react-native-firebase/app"
+      ]
     ],
     "experiments": {
       "typedRoutes": true
