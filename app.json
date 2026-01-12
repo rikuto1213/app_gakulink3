@@ -16,7 +16,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.gakulink.app",
-      "buildNumber": "8",
+      "buildNumber": "9",
       "config": {
         "googleMapsApiKey": "AIzaSyCbkDf6pvsx9Sq_zyvrMVcWVa45OlIvWFs"
       },
@@ -48,12 +48,6 @@
     "plugins": [
       "expo-router",
       [
-        "react-native-maps",
-        {
-          "useGoogleMaps": true
-        }
-      ],
-      [
         "expo-font",
         {
           "fonts": []
@@ -72,7 +66,8 @@
             "useFrameworks": "static"
           }
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

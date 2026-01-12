@@ -2,17 +2,13 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, SafeAreaView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 
 export default function WelcomeScreen() {
   const router = useRouter();
 
   return (
     <SafeAreaView style={styles.container}>
-      <LinearGradient
-        colors={['#667eea', '#764ba2']}
-        style={styles.gradient}
-      >
+      <View style={styles.gradient}>
         <View style={styles.content}>
           {/* ロゴエリア */}
           <View style={styles.logoContainer}>
@@ -50,7 +46,7 @@ export default function WelcomeScreen() {
             お得なクーポンで賢く節約!
           </Text>
         </View>
-      </LinearGradient>
+      </View>
     </SafeAreaView>
   );
 }
@@ -61,6 +57,7 @@ const styles = StyleSheet.create({
   },
   gradient: {
     flex: 1,
+    backgroundColor: '#667eea',
   },
   content: {
     flex: 1,

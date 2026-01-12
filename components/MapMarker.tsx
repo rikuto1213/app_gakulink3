@@ -1,5 +1,5 @@
 import { View, Text, StyleSheet } from 'react-native';
-import type { Store } from '@/types/store';
+import type { Store } from '@/types';
 
 interface MapMarkerProps {
   store: Store;

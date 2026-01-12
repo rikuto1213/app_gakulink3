@@ -1,109 +1,161 @@
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Card } from './ui/Card';
-import type { Store } from '@/types/store';
+// components/StoreCard.tsx
+import React from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import Card from './ui/Card';
+import type { StoreWithDistance } from '@/types';
 
 interface StoreCardProps {
-  store: Store;
+  store: StoreWithDistance;
   onPress?: () => void;
+  onFavoritePress?: () => void;
+  isFavorite?: boolean;
+  showDistance?: boolean;
 }
 
-export function StoreCard({ store, onPress }: StoreCardProps) {
+export default function StoreCard({
+  store,
+  onPress,
+  onFavoritePress,
+  isFavorite = false,
+  showDistance = true,
+}: StoreCardProps) {
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
-      <Card style={styles.card}>
-        {store.imageUrl && (
-          <Image source={{ uri: store.imageUrl }} style={styles.image} />
-        )}
-        
-        <View style={styles.content}>
+    <Card onPress={onPress} style={styles.card}>
+      <View style={styles.content}>
+        {/* 店舗画像・アイコン */}
+        <View style={styles.imageContainer}>
+          <Text style={styles.storeImage}>
+            {store.image || '🏪'}
+          </Text>
+        </View>
+
+        {/* 店舗情報 */}
+        <View style={styles.info}>
           <View style={styles.header}>
-            <Text style={styles.name}>{store.name}</Text>
-            <TouchableOpacity>
-              <Ionicons 
-                name={store.isFavorite ? 'heart' : 'heart-outline'} 
-                size={24} 
-                color="#FF3B30" 
-              />
-            </TouchableOpacity>
+            <Text style={styles.name} numberOfLines={1}>
+              {store.name}
+            </Text>
+            {onFavoritePress && (
+              <TouchableOpacity
+                style={styles.favoriteButton}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  onFavoritePress();
+                }}
+              >
+                <Text style={styles.favoriteIcon}>
+                  {isFavorite ? '❤️' : '♡'}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
-          
-          <View style={styles.row}>
-            <Ionicons name="location-outline" size={16} color="#666" />
-            <Text style={styles.address}>{store.address}</Text>
-          </View>
-          
-          {store.distance && (
-            <View style={styles.row}>
-              <Ionicons name="walk-outline" size={16} color="#666" />
-              <Text style={styles.distance}>{store.distance}m</Text>
+
+          <Text style={styles.category}>{store.category}</Text>
+
+          {showDistance && store.distance !== undefined && (
+            <View style={styles.distanceContainer}>
+              <Text style={styles.distanceIcon}>📍</Text>
+              <Text style={styles.distance}>
+                {store.distance.toFixed(1)}km
+              </Text>
             </View>
           )}
-          
-          {store.activeCoupons > 0 && (
+
+          <Text style={styles.location} numberOfLines={1}>
+            {store.location}
+          </Text>
+
+          {/* クーポン情報 */}
+          {store.activeCoupons !== undefined && store.activeCoupons > 0 && (
             <View style={styles.couponBadge}>
-              <Text style={styles.couponText}>
-                {store.activeCoupons}個のクーポン利用可能
+              <Text style={styles.couponBadgeText}>
+                🎫 {store.activeCoupons}件のクーポン
               </Text>
             </View>
           )}
         </View>
-      </Card>
-    </TouchableOpacity>
+      </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    marginBottom: 15,
+    marginBottom: 16,
     padding: 0,
-    overflow: 'hidden',
-  },
-  image: {
-    width: '100%',
-    height: 150,
-    backgroundColor: '#f0f0f0',
   },
   content: {
-    padding: 15,
+    flexDirection: 'row',
+    padding: 12,
+  },
+  imageContainer: {
+    width: 80,
+    height: 80,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  storeImage: {
+    fontSize: 40,
+  },
+  info: {
+    flex: 1,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
+    alignItems: 'flex-start',
+    marginBottom: 4,
   },
   name: {
     fontSize: 18,
     fontWeight: 'bold',
+    color: '#1a202c',
     flex: 1,
   },
-  row: {
+  favoriteButton: {
+    padding: 4,
+  },
+  favoriteIcon: {
+    fontSize: 20,
+  },
+  category: {
+    fontSize: 13,
+    color: '#667eea',
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  distanceContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 5,
+    marginBottom: 6,
   },
-  address: {
+  distanceIcon: {
     fontSize: 14,
-    color: '#666',
-    marginLeft: 5,
+    marginRight: 4,
   },
   distance: {
-    fontSize: 14,
-    color: '#666',
-    marginLeft: 5,
+    fontSize: 13,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  location: {
+    fontSize: 12,
+    color: '#94a3b8',
+    marginBottom: 8,
   },
   couponBadge: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#fef3c7',
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 15,
-    marginTop: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
     alignSelf: 'flex-start',
   },
-  couponText: {
-    color: '#fff',
+  couponBadgeText: {
     fontSize: 12,
-    fontWeight: 'bold',
+    fontWeight: '600',
+    color: '#92400e',
   },
 });

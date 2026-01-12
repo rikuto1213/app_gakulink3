@@ -1,84 +1,165 @@
+// store/authStore.ts
 import { create } from 'zustand';
-import * as authService from '@/services/auth';
-
-export type UserType = 'user' | 'store';
+import { authService } from '@/services';
+import type { User, StoreUser } from '@/types';
 
 interface AuthState {
+  // ユーザー情報
+  user: User | null;
+  storeUser: StoreUser | null;
+  userType: 'user' | 'store' | null;
   isAuthenticated: boolean;
-  user: authService.AuthUser | null;
-  userType: UserType | null;
-  token: string | null;
   isLoading: boolean;
-  login: (email: string, password: string, userType: UserType) => Promise<void>;
-  register: (email: string, password: string, userType: UserType, additionalData?: Record<string, any>) => Promise<void>;
+  error: string | null;
+
+  // アクション
+  loginUser: (email: string, password: string) => Promise<void>;
+  loginStore: (email: string, password: string) => Promise<void>;
+  registerUser: (data: any) => Promise<void>;
+  registerStore: (data: any) => Promise<void>;
   logout: () => Promise<void>;
-  setUser: (user: authService.AuthUser | null) => void;
+  checkAuth: () => Promise<void>;
+  clearError: () => void;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
-  isAuthenticated: false,
   user: null,
+  storeUser: null,
   userType: null,
-  token: null,
-  isLoading: true,
+  isAuthenticated: false,
+  isLoading: false,
+  error: null,
 
-  login: async (email: string, password: string, userType: UserType) => {
+  loginUser: async (email, password) => {
+    set({ isLoading: true, error: null });
     try {
-      const user = await authService.login(email, password, userType);
+      const response = await authService.loginUser({ email, password });
       set({
+        user: response.user,
+        userType: 'user',
         isAuthenticated: true,
-        user,
-        userType,
         isLoading: false,
       });
-    } catch (error) {
-      console.error('Login error:', error);
+    } catch (error: any) {
+      set({
+        error: error.message || 'ログインに失敗しました',
+        isLoading: false,
+      });
       throw error;
     }
   },
 
-  register: async (email: string, password: string, userType: UserType, additionalData?: Record<string, any>) => {
+  loginStore: async (email, password) => {
+    set({ isLoading: true, error: null });
     try {
-      const user = await authService.register(email, password, userType, additionalData);
+      const response = await authService.loginStore({ email, password });
       set({
+        storeUser: response.storeUser,
+        userType: 'store',
         isAuthenticated: true,
-        user,
-        userType,
         isLoading: false,
       });
-    } catch (error) {
-      console.error('Register error:', error);
+    } catch (error: any) {
+      set({
+        error: error.message || 'ログインに失敗しました',
+        isLoading: false,
+      });
+      throw error;
+    }
+  },
+
+  registerUser: async (data) => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await authService.registerUser(data);
+      set({
+        user: response.user,
+        userType: 'user',
+        isAuthenticated: true,
+        isLoading: false,
+      });
+    } catch (error: any) {
+      set({
+        error: error.message || '登録に失敗しました',
+        isLoading: false,
+      });
+      throw error;
+    }
+  },
+
+  registerStore: async (data) => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await authService.registerStore(data);
+      set({
+        storeUser: response.storeUser,
+        userType: 'store',
+        isAuthenticated: true,
+        isLoading: false,
+      });
+    } catch (error: any) {
+      set({
+        error: error.message || '登録に失敗しました',
+        isLoading: false,
+      });
       throw error;
     }
   },
 
   logout: async () => {
+    set({ isLoading: true });
     try {
       await authService.logout();
       set({
-        isAuthenticated: false,
         user: null,
+        storeUser: null,
         userType: null,
-        token: null,
+        isAuthenticated: false,
+        isLoading: false,
+        error: null,
+      });
+    } catch (error: any) {
+      set({
+        error: error.message || 'ログアウトに失敗しました',
         isLoading: false,
       });
-    } catch (error) {
-      console.error('Logout error:', error);
-      throw error;
     }
   },
 
-  setUser: (user: authService.AuthUser | null) => {
-    set({
-      isAuthenticated: !!user,
-      user,
-      userType: user?.userType || null,
-      isLoading: false,
-    });
-  },
-}));
+  checkAuth: async () => {
+    set({ isLoading: true });
+    try {
+      const userType = await authService.getCurrentUser();
+      
+      if (userType) {
+        // ユーザーまたは店舗の情報を取得
+        const currentUser = await authService.getCurrentUser();
+        const currentStore = await authService.getCurrentStore();
 
-// 認証状態の監視を初期化
-authService.onAuthStateChanged((user) => {
-  useAuthStore.getState().setUser(user);
-});
+        if (currentUser) {
+          set({
+            user: currentUser.user,
+            userType: 'user',
+            isAuthenticated: true,
+            isLoading: false,
+          });
+        } else if (currentStore) {
+          set({
+            storeUser: currentStore.storeUser,
+            userType: 'store',
+            isAuthenticated: true,
+            isLoading: false,
+          });
+        } else {
+          set({ isLoading: false });
+        }
+      } else {
+        set({ isLoading: false });
+      }
+    } catch (error) {
+      set({ isLoading: false });
+    }
+  },
+
+  clearError: () => set({ error: null }),
+}));

@@ -1,86 +1,228 @@
-import axios from 'axios';
+// services/api.ts
+import axios, { AxiosInstance, AxiosRequestConfig, AxiosError } from 'axios';
+import * as SecureStore from 'expo-secure-store';
+import type { ApiResponse, ErrorResponse } from '@/types';
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api';
+// 環境変数からAPIのベースURLを取得
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
 
-const api = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 10000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
+/**
+ * APIクライアントクラス
+ */
+class ApiClient {
+  private client: AxiosInstance;
+  private token: string | null = null;
 
-// リクエストインターセプター（認証トークンの付与）
-api.interceptors.request.use(
-  (config) => {
-    // TODO: トークンをストレージから取得して設定
-    const token = null; // useAuthStore.getState().token;
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+  constructor() {
+    this.client = axios.create({
+      baseURL: API_BASE_URL,
+      timeout: 30000,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
 
-// レスポンスインターセプター（エラーハンドリング）
-api.interceptors.response.use(
-  (response) => response.data,
-  (error) => {
-    if (error.response?.status === 401) {
-      // 認証エラー時の処理
-      // TODO: ログアウト処理
-    }
-    return Promise.reject(error);
+    // リクエストインターセプター
+    this.client.interceptors.request.use(
+      async (config) => {
+        // トークンがあればヘッダーに追加
+        if (!this.token) {
+          this.token = await this.getToken();
+        }
+        
+        if (this.token) {
+          config.headers.Authorization = `Bearer ${this.token}`;
+        }
+
+        return config;
+      },
+      (error) => {
+        return Promise.reject(error);
+      }
+    );
+
+    // レスポンスインターセプター
+    this.client.interceptors.response.use(
+      (response) => response,
+      async (error: AxiosError) => {
+        // 401エラー（未認証）の場合、トークンをクリア
+        if (error.response?.status === 401) {
+          await this.clearToken();
+          this.token = null;
+          // TODO: ログイン画面にリダイレクト
+        }
+
+        return Promise.reject(this.handleError(error));
+      }
+    );
   }
-);
 
-// 店舗関連API
-export const fetchStores = async () => {
-  return api.get('/stores');
-};
+  /**
+   * トークンを取得
+   */
+  private async getToken(): Promise<string | null> {
+    try {
+      return await SecureStore.getItemAsync('authToken');
+    } catch (error) {
+      console.error('Failed to get token:', error);
+      return null;
+    }
+  }
 
-export const fetchStoreById = async (id: string) => {
-  return api.get(`/stores/${id}`);
-};
+  /**
+   * トークンを保存
+   */
+  async setToken(token: string): Promise<void> {
+    try {
+      await SecureStore.setItemAsync('authToken', token);
+      this.token = token;
+    } catch (error) {
+      console.error('Failed to save token:', error);
+    }
+  }
 
-export const fetchFavoriteStores = async () => {
-  return api.get('/stores/favorites');
-};
+  /**
+   * トークンをクリア
+   */
+  async clearToken(): Promise<void> {
+    try {
+      await SecureStore.deleteItemAsync('authToken');
+      this.token = null;
+    } catch (error) {
+      console.error('Failed to clear token:', error);
+    }
+  }
 
-// クーポン関連API
-export const fetchStudentCoupons = async () => {
-  return api.get('/coupons/student');
-};
+  /**
+   * ユーザータイプを保存
+   */
+  async setUserType(userType: 'user' | 'store'): Promise<void> {
+    try {
+      await SecureStore.setItemAsync('userType', userType);
+    } catch (error) {
+      console.error('Failed to save userType:', error);
+    }
+  }
 
-export const fetchStoreCoupons = async () => {
-  return api.get('/coupons/store');
-};
+  /**
+   * ユーザータイプを取得
+   */
+  async getUserType(): Promise<'user' | 'store' | null> {
+    try {
+      return (await SecureStore.getItemAsync('userType')) as 'user' | 'store' | null;
+    } catch (error) {
+      console.error('Failed to get userType:', error);
+      return null;
+    }
+  }
 
-export const createCoupon = async (data: any) => {
-  return api.post('/coupons', data);
-};
+  /**
+   * エラーハンドリング
+   */
+  private handleError(error: AxiosError): ErrorResponse {
+    if (error.response) {
+      // サーバーからのエラーレスポンス
+      const data = error.response.data as any;
+      return {
+        error: data.error || 'Server Error',
+        message: data.message || 'An error occurred',
+        statusCode: error.response.status,
+      };
+    } else if (error.request) {
+      // リクエストは送信されたがレスポンスがない
+      return {
+        error: 'Network Error',
+        message: 'ネットワークエラーが発生しました',
+        statusCode: 0,
+      };
+    } else {
+      // リクエスト設定中のエラー
+      return {
+        error: 'Request Error',
+        message: error.message || 'リクエストエラーが発生しました',
+        statusCode: 0,
+      };
+    }
+  }
 
-export const updateCoupon = async (id: string, data: any) => {
-  return api.put(`/coupons/${id}`, data);
-};
+  /**
+   * GETリクエスト
+   */
+  async get<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
+    try {
+      const response = await this.client.get<T>(url, config);
+      return {
+        success: true,
+        data: response.data,
+      };
+    } catch (error) {
+      const errorResponse = this.handleError(error as AxiosError);
+      return {
+        success: false,
+        error: errorResponse.message,
+      };
+    }
+  }
 
-export const deleteCoupon = async (id: string) => {
-  return api.delete(`/coupons/${id}`);
-};
+  /**
+   * POSTリクエスト
+   */
+  async post<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
+    try {
+      const response = await this.client.post<T>(url, data, config);
+      return {
+        success: true,
+        data: response.data,
+      };
+    } catch (error) {
+      const errorResponse = this.handleError(error as AxiosError);
+      return {
+        success: false,
+        error: errorResponse.message,
+      };
+    }
+  }
 
-// 求人関連API
-export const fetchJobs = async () => {
-  return api.get('/jobs');
-};
+  /**
+   * PUTリクエスト
+   */
+  async put<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
+    try {
+      const response = await this.client.put<T>(url, data, config);
+      return {
+        success: true,
+        data: response.data,
+      };
+    } catch (error) {
+      const errorResponse = this.handleError(error as AxiosError);
+      return {
+        success: false,
+        error: errorResponse.message,
+      };
+    }
+  }
 
-export const fetchJobById = async (id: string) => {
-  return api.get(`/jobs/${id}`);
-};
+  /**
+   * DELETEリクエスト
+   */
+  async delete<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
+    try {
+      const response = await this.client.delete<T>(url, config);
+      return {
+        success: true,
+        data: response.data,
+      };
+    } catch (error) {
+      const errorResponse = this.handleError(error as AxiosError);
+      return {
+        success: false,
+        error: errorResponse.message,
+      };
+    }
+  }
+}
 
-// ダッシュボード関連API
-export const fetchStoreDashboard = async () => {
-  return api.get('/dashboard/store');
-};
+// シングルトンインスタンス
+const apiClient = new ApiClient();
 
-export default api;
+export default apiClient;

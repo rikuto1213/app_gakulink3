@@ -1,30 +1,88 @@
-import { Stack } from 'expo-router';
+// app/(store)/_layout.tsx
+import { Tabs } from 'expo-router';
+import { View, Text, StyleSheet } from 'react-native';
+
+// タブアイコンコンポーネント
+const TabIcon = ({ icon, label, focused }: { icon: string; label: string; focused: boolean }) => (
+  <View style={styles.tabIconContainer}>
+    <Text style={[styles.tabIcon, focused && styles.tabIconFocused]}>{icon}</Text>
+    <Text style={[styles.tabLabel, focused && styles.tabLabelFocused]}>{label}</Text>
+  </View>
+);
 
 export default function StoreLayout() {
   return (
-    <Stack
+    <Tabs
       screenOptions={{
-        headerShown: true,
+        headerShown: false,
+        tabBarStyle: {
+          backgroundColor: '#ffffff',
+          borderTopWidth: 1,
+          borderTopColor: '#e2e8f0',
+          height: 85,
+          paddingBottom: 25,
+          paddingTop: 10,
+        },
+        tabBarActiveTintColor: '#10b981',
+        tabBarInactiveTintColor: '#94a3b8',
       }}
     >
-      <Stack.Screen
+      <Tabs.Screen
         name="dashboard"
         options={{
           title: 'ダッシュボード',
+          tabBarIcon: ({ focused }) => (
+            <TabIcon icon="📊" label="ダッシュボード" focused={focused} />
+          ),
+          tabBarLabel: () => null,
         }}
       />
-      <Stack.Screen
+      <Tabs.Screen
         name="coupons"
         options={{
-          title: 'クーポン一覧',
+          title: 'クーポン管理',
+          tabBarIcon: ({ focused }) => (
+            <TabIcon icon="🎫" label="クーポン" focused={focused} />
+          ),
+          tabBarLabel: () => null,
         }}
       />
-      <Stack.Screen
+      <Tabs.Screen
         name="create-coupon"
         options={{
           title: 'クーポン作成',
+          tabBarIcon: ({ focused }) => (
+            <TabIcon icon="➕" label="作成" focused={focused} />
+          ),
+          tabBarLabel: () => null,
+          href: null, // タブに表示しないが画面として存在
         }}
       />
-    </Stack>
+    </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  tabIconContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  tabIcon: {
+    fontSize: 24,
+    opacity: 0.6,
+  },
+  tabIconFocused: {
+    opacity: 1,
+    transform: [{ scale: 1.1 }],
+  },
+  tabLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#94a3b8',
+  },
+  tabLabelFocused: {
+    color: '#10b981',
+    fontWeight: 'bold',
+  },
+});

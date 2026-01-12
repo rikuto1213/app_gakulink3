@@ -1,104 +1,157 @@
-// TODO: Firebase Authenticationの実装
-// 現在はモック実装です。実際のFirebase認証を使用する場合は、
-// expo-auth-sessionまたはカスタム開発ビルドが必要です。
+// services/auth.ts
+import apiClient from './api';
+import type {
+  UserLoginRequest,
+  UserRegisterRequest,
+  AuthResponse,
+  StoreLoginRequest,
+  StoreRegisterRequest,
+  StoreAuthResponse,
+} from '@/types';
 
-export type UserType = 'user' | 'store';
-
-export interface AuthUser {
-  uid: string;
-  email: string | null;
-  userType: UserType;
-}
-
-// モックデータベース（開発用）
-let mockUsers: Record<string, { email: string; password: string; userType: UserType; data?: any }> = {};
-let currentUser: AuthUser | null = null;
-
-// ログイン（モック実装）
-export const login = async (
-  email: string,
-  password: string,
-  userType: UserType
-): Promise<AuthUser> => {
-  try {
-    // モック認証
-    await new Promise(resolve => setTimeout(resolve, 500)); // APIコールをシミュレート
+/**
+ * 認証APIサービス
+ */
+export const authService = {
+  /**
+   * ユーザー登録
+   */
+  async registerUser(data: UserRegisterRequest): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/api/auth/user/register', data);
     
-    const user = mockUsers[email];
-    if (user && user.password === password && user.userType === userType) {
-      currentUser = {
-        uid: `mock-${Date.now()}`,
-        email,
-        userType,
-      };
-      return currentUser;
+    if (response.success && response.data) {
+      await apiClient.setToken(response.data.token);
+      await apiClient.setUserType('user');
+      return response.data;
     }
     
-    throw new Error('メールアドレスまたはパスワードが間違っています');
-  } catch (error: any) {
-    throw new Error(error.message || 'ログインに失敗しました');
-  }
-};
+    throw new Error(response.error || '登録に失敗しました');
+  },
 
-// 登録（モック実装）
-export const register = async (
-  email: string,
-  password: string,
-  userType: UserType,
-  additionalData?: Record<string, any>
-): Promise<AuthUser> => {
-  try {
-    // モック認証
-    await new Promise(resolve => setTimeout(resolve, 500)); // APIコールをシミュレート
+  /**
+   * ユーザーログイン
+   */
+  async loginUser(data: UserLoginRequest): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/api/auth/user/login', data);
     
-    if (mockUsers[email]) {
-      throw new Error('このメールアドレスは既に登録されています');
+    if (response.success && response.data) {
+      await apiClient.setToken(response.data.token);
+      await apiClient.setUserType('user');
+      return response.data;
     }
     
-    mockUsers[email] = { email, password, userType, data: additionalData };
+    throw new Error(response.error || 'ログインに失敗しました');
+  },
+
+  /**
+   * 店舗登録
+   */
+  async registerStore(data: StoreRegisterRequest): Promise<StoreAuthResponse> {
+    const response = await apiClient.post<StoreAuthResponse>('/api/auth/store/register', data);
     
-    currentUser = {
-      uid: `mock-${Date.now()}`,
-      email,
-      userType,
-    };
+    if (response.success && response.data) {
+      await apiClient.setToken(response.data.token);
+      await apiClient.setUserType('store');
+      return response.data;
+    }
     
-    return currentUser;
-  } catch (error: any) {
-    throw new Error(error.message || '登録に失敗しました');
-  }
-};
+    throw new Error(response.error || '登録に失敗しました');
+  },
 
-// ログアウト（モック実装）
-export const logout = async (): Promise<void> => {
-  try {
-    await new Promise(resolve => setTimeout(resolve, 300));
-    currentUser = null;
-  } catch (error: any) {
-    throw new Error(error.message || 'ログアウトに失敗しました');
-  }
-};
+  /**
+   * 店舗ログイン
+   */
+  async loginStore(data: StoreLoginRequest): Promise<StoreAuthResponse> {
+    const response = await apiClient.post<StoreAuthResponse>('/api/auth/store/login', data);
+    
+    if (response.success && response.data) {
+      await apiClient.setToken(response.data.token);
+      await apiClient.setUserType('store');
+      return response.data;
+    }
+    
+    throw new Error(response.error || 'ログインに失敗しました');
+  },
 
-// パスワードリセット（モック実装）
-export const resetPassword = async (email: string): Promise<void> => {
-  try {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    console.log(`パスワードリセットメールを${email}に送信しました（モック）`);
-  } catch (error: any) {
-    throw new Error(error.message || 'パスワードリセットに失敗しました');
-  }
-};
+  /**
+   * ログアウト
+   */
+  async logout(): Promise<void> {
+    await apiClient.clearToken();
+    // TODO: サーバー側でトークンを無効化する場合はAPIを呼ぶ
+    // await apiClient.post('/api/auth/logout');
+  },
 
-// 現在のユーザーを取得
-export const getCurrentUser = (): AuthUser | null => {
-  return currentUser;
-};
+  /**
+   * メール認証トークン送信
+   */
+  async sendVerificationEmail(email: string): Promise<void> {
+    const response = await apiClient.post('/api/auth/send-verification', { email });
+    
+    if (!response.success) {
+      throw new Error(response.error || '認証メールの送信に失敗しました');
+    }
+  },
 
-// 認証状態の監視（モック実装）
-export const onAuthStateChanged = (callback: (user: AuthUser | null) => void) => {
-  // 初回コールバック
-  callback(currentUser);
-  
-  // クリーンアップ用のダミー関数を返す
-  return () => {};
+  /**
+   * メール認証トークン確認
+   */
+  async verifyEmail(token: string): Promise<void> {
+    const response = await apiClient.post('/api/auth/verify-email', { token });
+    
+    if (!response.success) {
+      throw new Error(response.error || 'メール認証に失敗しました');
+    }
+  },
+
+  /**
+   * パスワードリセットリクエスト
+   */
+  async requestPasswordReset(email: string): Promise<void> {
+    const response = await apiClient.post('/api/auth/password-reset/request', { email });
+    
+    if (!response.success) {
+      throw new Error(response.error || 'パスワードリセットメールの送信に失敗しました');
+    }
+  },
+
+  /**
+   * パスワードリセット実行
+   */
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    const response = await apiClient.post('/api/auth/password-reset/confirm', {
+      token,
+      newPassword,
+    });
+    
+    if (!response.success) {
+      throw new Error(response.error || 'パスワードのリセットに失敗しました');
+    }
+  },
+
+  /**
+   * 現在のユーザー情報取得
+   */
+  async getCurrentUser(): Promise<AuthResponse | null> {
+    const response = await apiClient.get<AuthResponse>('/api/auth/me');
+    
+    if (response.success && response.data) {
+      return response.data;
+    }
+    
+    return null;
+  },
+
+  /**
+   * 現在の店舗情報取得
+   */
+  async getCurrentStore(): Promise<StoreAuthResponse | null> {
+    const response = await apiClient.get<StoreAuthResponse>('/api/auth/store/me');
+    
+    if (response.success && response.data) {
+      return response.data;
+    }
+    
+    return null;
+  },
 };

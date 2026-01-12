@@ -1,0 +1,289 @@
+# app_gakulink
+
+学生とお店をつなぐクーポン・求人アプリ
+
+## 🎯 機能
+
+### ユーザー側
+- 🏪 **店舗一覧** - 近くのお店を検索・閲覧
+- 🗺️ **地図表示** - マップで店舗を探索
+- 🎓 **学割クーポン** - 学生限定のお得なクーポン
+- ❤️ **お気に入り** - お気に入り店舗を保存
+- 💼 **求人情報** - アルバイト・パートの求人検索
+
+### 店舗側
+- 📊 **ダッシュボード** - 利用統計・分析
+- 🎫 **クーポン管理** - クーポンの作成・編集・停止
+- ➕ **クーポン作成** - 詳細な設定が可能
+
+## 🛠️ 技術スタック
+
+### フロントエンド
+- React Native + Expo
+- TypeScript
+- Expo Router (ファイルベースルーティング)
+- Zustand (状態管理)
+- React Query (サーバー状態)
+- Axios (HTTP通信)
+- React Native Maps (地図)
+
+### バックエンド
+- Next.js App Router
+- Prisma ORM
+- PostgreSQL
+- JWT認証
+
+## 📁 プロジェクト構造
+
+```
+app_gakulink/
+├── app/                      # 画面
+│   ├── (auth)/              # 認証画面
+│   │   ├── welcome.tsx
+│   │   ├── user-login.tsx
+│   │   ├── user-register.tsx
+│   │   ├── store-login.tsx
+│   │   └── store-register.tsx
+│   ├── (user)/              # ユーザー画面
+│   │   ├── stores.tsx
+│   │   ├── map.tsx
+│   │   ├── student.tsx
+│   │   ├── favorites.tsx
+│   │   └── jobs.tsx
+│   └── (store)/             # 店舗画面
+│       ├── dashboard.tsx
+│       ├── coupons.tsx
+│       └── create-coupon.tsx
+├── components/              # コンポーネント
+│   ├── ui/
+│   │   ├── Button.tsx
+│   │   ├── Input.tsx
+│   │   └── Card.tsx
+│   ├── CouponCard.tsx
+│   └── StoreCard.tsx
+├── services/                # API通信
+│   ├── api.ts
+│   ├── auth.ts
+│   ├── stores.ts
+│   ├── coupons.ts
+│   ├── jobs.ts
+│   └── favorites.ts
+├── store/                   # 状態管理
+│   ├── authStore.ts
+│   ├── storeStore.ts
+│   ├── couponStore.ts
+│   └── favoriteStore.ts
+├── types/                   # 型定義
+│   ├── user.ts
+│   ├── store.ts
+│   ├── coupon.ts
+│   ├── job.ts
+│   └── common.ts
+└── constants/              # 定数
+    └── colors.ts
+```
+
+## 🚀 セットアップ
+
+### 1. プロジェクト作成
+
+```bash
+npx create-expo-app@latest app_gakulink --template blank-typescript
+cd app_gakulink
+```
+
+### 2. 依存関係インストール
+
+```bash
+# ナビゲーション
+npm install @react-navigation/native @react-navigation/native-stack @react-navigation/bottom-tabs
+npm install react-native-screens react-native-safe-area-context
+
+# 状態管理
+npm install zustand
+npm install @tanstack/react-query
+
+# フォーム
+npm install react-hook-form zod @hookform/resolvers
+
+# 地図
+npm install react-native-maps
+
+# API通信
+npm install axios
+
+# セキュアストレージ
+npx expo install expo-secure-store
+
+# 環境変数
+npm install react-native-dotenv
+```
+
+### 3. 環境変数設定
+
+`.env`ファイルを作成:
+
+```env
+EXPO_PUBLIC_API_URL=http://localhost:3000
+```
+
+### 4. 開発サーバー起動
+
+```bash
+npx expo start
+```
+
+## 📱 画面フロー
+
+```
+起動
+ ↓
+ウェルカム画面
+ ├─ ユーザー登録/ログイン → ユーザー画面（タブナビ）
+ │                          ├─ 店舗一覧
+ │                          ├─ 地図
+ │                          ├─ 学割
+ │                          ├─ お気に入り
+ │                          └─ 求人
+ └─ 店舗登録/ログイン → 店舗画面（タブナビ）
+                        ├─ ダッシュボード
+                        ├─ クーポン管理
+                        └─ クーポン作成
+```
+
+## 🎨 デザインシステム
+
+### カラーパレット
+
+- **Primary**: `#667eea` (紫)
+- **Secondary**: `#10b981` (緑)
+- **Accent**: `#fbbf24` (黄)
+- **Danger**: `#ef4444` (赤)
+
+### タイポグラフィ
+
+- **見出し**: 24-32px, Bold
+- **本文**: 14-16px, Regular
+- **キャプション**: 12-13px, Medium
+
+## 📦 主要コンポーネント
+
+### Button
+
+```tsx
+<Button
+  title="ログイン"
+  onPress={handleLogin}
+  variant="primary"
+  loading={isLoading}
+/>
+```
+
+### Input
+
+```tsx
+<Input
+  label="メールアドレス"
+  value={email}
+  onChangeText={setEmail}
+  keyboardType="email-address"
+  error={emailError}
+/>
+```
+
+### CouponCard
+
+```tsx
+<CouponCard
+  coupon={coupon}
+  onPress={() => navigate(`/coupon/${coupon.id}`)}
+  onUse={handleUseCoupon}
+  isUsed={false}
+/>
+```
+
+### StoreCard
+
+```tsx
+<StoreCard
+  store={store}
+  onPress={() => navigate(`/store/${store.id}`)}
+  onFavoritePress={() => toggleFavorite(store.id)}
+  isFavorite={isFavorite}
+/>
+```
+
+## 🔐 認証フロー
+
+1. ユーザーがログイン/登録
+2. バックエンドからJWTトークン取得
+3. SecureStoreにトークン保存
+4. 以降のAPIリクエストにトークン自動付与
+5. ログアウト時にトークン削除
+
+## 📡 API通信
+
+```typescript
+import { authService, storeService, couponService } from '@/services';
+
+// ログイン
+const auth = await authService.loginUser({
+  email: 'user@example.com',
+  password: 'password'
+});
+
+// 店舗取得
+const stores = await storeService.getStores();
+
+// クーポン使用
+await couponService.useCoupon({
+  couponId: 1,
+  userId: 'user123'
+});
+```
+
+## 🧪 テスト
+
+```bash
+# テスト実行
+npm test
+
+# カバレッジ
+npm test -- --coverage
+```
+
+## 📱 ビルド
+
+### iOS
+
+```bash
+eas build --platform ios
+```
+
+### Android
+
+```bash
+eas build --platform android
+```
+
+## 🤝 コントリビューション
+
+1. フォーク
+2. フィーチャーブランチ作成 (`git checkout -b feature/amazing`)
+3. コミット (`git commit -m 'Add amazing feature'`)
+4. プッシュ (`git push origin feature/amazing`)
+5. プルリクエスト作成
+
+## 📄 ライセンス
+
+MIT
+
+## 👥 チーム
+
+- フロントエンド: React Native + TypeScript
+- バックエンド: Next.js + Prisma
+- デザイン: Figma
+
+## 📞 サポート
+
+問題が発生した場合は、GitHubのIssuesまでお願いします。
