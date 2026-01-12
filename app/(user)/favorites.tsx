@@ -1,0 +1,420 @@
+// app/(user)/favorites.tsx
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  SafeAreaView,
+  FlatList,
+  Alert,
+} from 'react-native';
+
+// 仮のお気に入り店舗データ
+const FAVORITE_STORES = [
+  {
+    id: '1',
+    name: 'カフェ山田',
+    category: 'カフェ',
+    address: '渋谷区神南1-2-3',
+    distance: '0.3km',
+    rating: 4.5,
+    activeCoupons: 3,
+    hasNewCoupon: true,
+    image: '☕',
+  },
+  {
+    id: '2',
+    name: 'ラーメン太郎',
+    category: 'ラーメン',
+    address: '渋谷区道玄坂2-3-4',
+    distance: '0.5km',
+    rating: 4.8,
+    activeCoupons: 2,
+    hasNewCoupon: false,
+    image: '🍜',
+  },
+  {
+    id: '4',
+    name: 'ハンバーガーキング',
+    category: 'ファストフード',
+    address: '渋谷区桜丘町8-9-10',
+    distance: '1.2km',
+    rating: 4.6,
+    activeCoupons: 5,
+    hasNewCoupon: true,
+    image: '🍔',
+  },
+];
+
+export default function FavoritesScreen() {
+  const [favorites, setFavorites] = useState(FAVORITE_STORES);
+
+  const handleRemoveFavorite = (storeId: string, storeName: string) => {
+    Alert.alert(
+      'お気に入りから削除',
+      `「${storeName}」をお気に入りから削除しますか?`,
+      [
+        { text: 'キャンセル', style: 'cancel' },
+        {
+          text: '削除',
+          style: 'destructive',
+          onPress: () => {
+            setFavorites(favorites.filter(store => store.id !== storeId));
+          },
+        },
+      ]
+    );
+  };
+
+  const renderStoreCard = ({ item }: { item: typeof FAVORITE_STORES[0] }) => (
+    <View style={styles.storeCard}>
+      {item.hasNewCoupon && (
+        <View style={styles.newBadge}>
+          <Text style={styles.newBadgeText}>🆕 新着</Text>
+        </View>
+      )}
+
+      <View style={styles.cardContent}>
+        {/* 店舗画像 */}
+        <View style={styles.storeImageContainer}>
+          <Text style={styles.storeImage}>{item.image}</Text>
+        </View>
+
+        {/* 店舗情報 */}
+        <View style={styles.storeInfo}>
+          <View style={styles.storeHeader}>
+            <Text style={styles.storeName}>{item.name}</Text>
+            <TouchableOpacity
+              style={styles.favoriteButton}
+              onPress={() => handleRemoveFavorite(item.id, item.name)}
+            >
+              <Text style={styles.favoriteIcon}>❤️</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.storeCategory}>{item.category}</Text>
+
+          <View style={styles.storeDetails}>
+            <View style={styles.ratingContainer}>
+              <Text style={styles.ratingStar}>⭐</Text>
+              <Text style={styles.ratingText}>{item.rating}</Text>
+            </View>
+            <Text style={styles.distance}>📍 {item.distance}</Text>
+          </View>
+
+          <Text style={styles.address}>{item.address}</Text>
+        </View>
+      </View>
+
+      {/* クーポン情報 */}
+      <View style={styles.couponSection}>
+        <View style={styles.couponInfo}>
+          <Text style={styles.couponCount}>
+            🎫 {item.activeCoupons}件のクーポン利用可能
+          </Text>
+        </View>
+        <TouchableOpacity style={styles.viewButton}>
+          <Text style={styles.viewButtonText}>詳細を見る →</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.container}>
+      {/* ヘッダー */}
+      <View style={styles.header}>
+        <View style={styles.headerTop}>
+          <Text style={styles.headerTitle}>❤️ お気に入り</Text>
+          <View style={styles.countBadge}>
+            <Text style={styles.countBadgeText}>{favorites.length}件</Text>
+          </View>
+        </View>
+        <Text style={styles.headerSubtitle}>お気に入りの店舗</Text>
+      </View>
+
+      {/* 通知設定 */}
+      <View style={styles.notificationBanner}>
+        <Text style={styles.notificationIcon}>🔔</Text>
+        <View style={styles.notificationContent}>
+          <Text style={styles.notificationTitle}>新着クーポン通知</Text>
+          <Text style={styles.notificationText}>
+            お気に入り店舗の新着クーポンを通知でお知らせ
+          </Text>
+        </View>
+        <TouchableOpacity style={styles.notificationButton}>
+          <Text style={styles.notificationButtonText}>ON</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* 店舗リスト */}
+      <FlatList
+        data={favorites}
+        renderItem={renderStoreCard}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.listContent}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyIcon}>💔</Text>
+            <Text style={styles.emptyText}>お気に入りがありません</Text>
+            <Text style={styles.emptySubtext}>
+              気になる店舗をお気に入りに追加しましょう!
+            </Text>
+            <TouchableOpacity style={styles.exploreButton}>
+              <Text style={styles.exploreButtonText}>店舗を探す</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+  header: {
+    backgroundColor: '#ffffff',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#1a202c',
+    marginRight: 8,
+  },
+  countBadge: {
+    backgroundColor: '#fee2e2',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  countBadgeText: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#dc2626',
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: '#64748b',
+  },
+  notificationBanner: {
+    flexDirection: 'row',
+    backgroundColor: '#dbeafe',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#93c5fd',
+  },
+  notificationIcon: {
+    fontSize: 24,
+    marginRight: 12,
+  },
+  notificationContent: {
+    flex: 1,
+  },
+  notificationTitle: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#1e40af',
+    marginBottom: 2,
+  },
+  notificationText: {
+    fontSize: 11,
+    color: '#1e3a8a',
+  },
+  notificationButton: {
+    backgroundColor: '#3b82f6',
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  notificationButtonText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  listContent: {
+    padding: 16,
+  },
+  storeCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    marginBottom: 16,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  newBadge: {
+    backgroundColor: '#ef4444',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    borderRadius: 12,
+    zIndex: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+  },
+  newBadgeText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  cardContent: {
+    flexDirection: 'row',
+    padding: 16,
+  },
+  storeImageContainer: {
+    width: 80,
+    height: 80,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  storeImage: {
+    fontSize: 40,
+  },
+  storeInfo: {
+    flex: 1,
+  },
+  storeHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 4,
+  },
+  storeName: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1a202c',
+    flex: 1,
+  },
+  favoriteButton: {
+    padding: 4,
+  },
+  favoriteIcon: {
+    fontSize: 20,
+  },
+  storeCategory: {
+    fontSize: 13,
+    color: '#667eea',
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  storeDetails: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  ratingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  ratingStar: {
+    fontSize: 14,
+    marginRight: 2,
+  },
+  ratingText: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#1a202c',
+  },
+  distance: {
+    fontSize: 12,
+    color: '#64748b',
+  },
+  address: {
+    fontSize: 12,
+    color: '#94a3b8',
+  },
+  couponSection: {
+    backgroundColor: '#fef3c7',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#fcd34d',
+  },
+  couponInfo: {
+    flex: 1,
+  },
+  couponCount: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#92400e',
+  },
+  viewButton: {
+    backgroundColor: '#fbbf24',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  viewButtonText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 80,
+    paddingHorizontal: 40,
+  },
+  emptyIcon: {
+    fontSize: 80,
+    marginBottom: 20,
+  },
+  emptyText: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#334155',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#64748b',
+    textAlign: 'center',
+    marginBottom: 24,
+    lineHeight: 20,
+  },
+  exploreButton: {
+    backgroundColor: '#667eea',
+    paddingHorizontal: 32,
+    paddingVertical: 14,
+    borderRadius: 12,
+    shadowColor: '#667eea',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  exploreButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+});
