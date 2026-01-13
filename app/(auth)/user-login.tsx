@@ -12,12 +12,13 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useAuthStore } from '@/store/authStore';
 
 export default function UserLoginScreen() {
+  const { loginUser, isLoading } = useAuthStore();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -25,23 +26,11 @@ export default function UserLoginScreen() {
       return;
     }
 
-    setLoading(true);
     try {
-      // TODO: API呼び出し
-      // const response = await fetch(`${API_URL}/api/auth/user/login`, {
-      //   method: 'POST',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   body: JSON.stringify({ email, password })
-      // });
-      
-      // 仮の成功処理
-      setTimeout(() => {
-        router.replace('/(user)/stores');
-      }, 1000);
+      await loginUser(email, password);
+      router.replace('/(user)/stores');
     } catch (error) {
       Alert.alert('エラー', 'ログインに失敗しました');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -98,12 +87,12 @@ export default function UserLoginScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.loginButton, loading && styles.loginButtonDisabled]}
+              style={[styles.loginButton, isLoading && styles.loginButtonDisabled]}
               onPress={handleLogin}
-              disabled={loading}
+              disabled={isLoading}
             >
               <Text style={styles.loginButtonText}>
-                {loading ? 'ログイン中...' : 'ログイン'}
+                {isLoading ? 'ログイン中...' : 'ログイン'}
               </Text>
             </TouchableOpacity>
 

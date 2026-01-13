@@ -14,6 +14,12 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 
+const API_URL = Platform.select({
+  ios: 'http://localhost:3000',
+  android: 'http://10.0.2.2:3000',
+  // 実機の場合: 'http://192.168.x.x:3000' (PCのIPアドレス)
+});
+
 export default function UserRegisterScreen() {
   const router = useRouter();
   const [formData, setFormData] = useState({
@@ -36,20 +42,33 @@ export default function UserRegisterScreen() {
       return;
     }
 
+    if (formData.password.length < 8) {
+      Alert.alert('エラー', 'パスワードは8文字以上で入力してください');
+      return;
+    }
+
     setLoading(true);
     try {
-      // TODO: API呼び出し
-      // const response = await fetch(`${API_URL}/api/auth/user/register`, {
-      //   method: 'POST',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   body: JSON.stringify(formData)
-      // });
+      const response = await fetch(`${API_URL}/api/auth/user/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: formData.email,
+          password: formData.password,
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || '登録に失敗しました');
+      }
       
       Alert.alert('成功', '登録が完了しました!', [
         { text: 'OK', onPress: () => router.replace('/(user)/stores') }
       ]);
     } catch (error) {
-      Alert.alert('エラーです', '登録に失敗しました');
+      Alert.alert('エラー', error instanceof Error ? error.message : '登録に失敗しました');
     } finally {
       setLoading(false);
     }
