@@ -67,7 +67,8 @@
     "extra": {
       "eas": {
         "projectId": "9d6a6796-b0b2-4789-b2aa-d2594cd7574c"
-      }
+      },
+      "apiUrl": "https://gakulink-backend.vercel.app"
     }
   }
 }

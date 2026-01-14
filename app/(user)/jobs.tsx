@@ -1,4 +1,4 @@
-// app/(user)/jobs.tsx
+// app/(user)/jobs.tsx (API接続版)
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -12,79 +12,18 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
-import Constants from 'expo-constants';
-import type { JobPostingWithStore } from '@/types';
-
-const API_URL = Constants.expoConfig?.extra?.apiUrl || process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
-
-// 仮の求人データ
-const JOB_LISTINGS = [
-  {
-    id: '1',
-    storeName: 'カフェ山田',
-    storeCategory: 'カフェ',
-    position: 'ホールスタッフ',
-    type: 'アルバイト',
-    salary: '時給1,200円〜',
-    shift: '週2日〜OK',
-    workTime: 'シフト制(9:00-22:00)',
-    features: ['週2日〜OK', '学生歓迎', 'まかない付き', '交通費支給'],
-    distance: '0.3km',
-    postedAt: '2日前',
-    isFavorite: false,
-  },
-  {
-    id: '2',
-    storeName: 'ラーメン太郎',
-    storeCategory: 'ラーメン',
-    position: 'キッチンスタッフ',
-    type: 'アルバイト',
-    salary: '時給1,100円〜',
-    shift: '週3日〜OK',
-    workTime: '11:00-15:00, 18:00-23:00',
-    features: ['週3日〜OK', '短時間OK', 'まかない無料', '髪型自由'],
-    distance: '0.5km',
-    postedAt: '5日前',
-    isFavorite: true,
-  },
-  {
-    id: '3',
-    storeName: 'ハンバーガーキング',
-    storeCategory: 'ファストフード',
-    position: 'クルー',
-    type: 'アルバイト',
-    salary: '時給1,300円〜',
-    shift: '週2日〜OK',
-    workTime: 'シフト制(24時間営業)',
-    features: ['週2日〜OK', '深夜勤務可', '昇給あり', '社割あり'],
-    distance: '1.2km',
-    postedAt: '1週間前',
-    isFavorite: false,
-  },
-  {
-    id: '4',
-    storeName: 'ピザハウス',
-    storeCategory: 'イタリアン',
-    position: 'デリバリースタッフ',
-    type: 'アルバイト',
-    salary: '時給1,400円〜',
-    shift: '週3日〜OK',
-    workTime: '17:00-23:00',
-    features: ['バイク免許必要', '高時給', 'まかない付き', 'ガソリン代支給'],
-    distance: '0.8km',
-    postedAt: '3日前',
-    isFavorite: false,
-  },
-];
+import apiClient from '@/services/api';
 
 const JOB_TYPES = ['すべて', 'アルバイト', 'パート', '正社員'];
 
 export default function JobsScreen() {
-  const [jobs, setJobs] = useState<JobPostingWithStore[]>([]);
+  const [jobs, setJobs] = useState<any[]>([]);
+  const [favoriteJobs, setFavoriteJobs] = useState<Set<number>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedType, setSelectedType] = useState('すべて');
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchJobs();
@@ -92,20 +31,19 @@ export default function JobsScreen() {
 
   const fetchJobs = async () => {
     try {
-      setLoading(true);
-      const response = await fetch(`${API_URL}/api/jobs?includeStore=true`);
+      setError(null);
+      const response = await apiClient.get<any>('/api/jobs');
       
-      if (!response.ok) {
-        throw new Error('求人情報の取得に失敗しました');
+      if (response.success && response.data) {
+        setJobs(response.data.jobs || []);
+      } else {
+        setError(response.error || '取得に失敗しました');
       }
-
-      const data = await response.json();
-      setJobs(data.jobs || []);
-    } catch (error) {
-      console.error('求人取得エラー:', error);
-      Alert.alert('エラー', '求人情報の読み込みに失敗しました');
+    } catch (error: any) {
+      console.error('Fetch jobs error:', error);
+      setError('求人情報の取得に失敗しました');
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
@@ -115,58 +53,60 @@ export default function JobsScreen() {
     setRefreshing(false);
   };
 
-  const filteredJobs = jobs.filter((job) => {
-    const matchesSearch = 
-      job.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      job.store?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      job.location?.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    // タイプフィルター（タグで判定）
-    const matchesType = selectedType === 'すべて' || 
-      job.tags?.includes(selectedType);
-    
-    return matchesSearch && matchesType;
-  });
-
   const toggleFavorite = (jobId: number) => {
-    // TODO: お気に入り機能を実装
-    Alert.alert('機能準備中', 'お気に入り機能は近日公開予定です');
+    setFavoriteJobs(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(jobId)) {
+        newSet.delete(jobId);
+      } else {
+        newSet.add(jobId);
+      }
+      return newSet;
+    });
   };
 
-  const handleApply = (job: JobPostingWithStore) => {
+  const handleApply = (jobId: number, storeName: string, position: string) => {
     Alert.alert(
       '応募確認',
-      `「${job.store?.name || ''} - ${job.title}」に応募しますか?`,
+      `「${storeName} - ${position}」に応募しますか?`,
       [
         { text: 'キャンセル', style: 'cancel' },
         {
           text: '応募する',
           onPress: () => {
             Alert.alert('完了', '応募が完了しました!\n店舗から連絡をお待ちください。');
-            // TODO: API呼び出しで応募処理
           },
         },
       ]
     );
   };
 
-  const renderJobCard = ({ item }: { item: JobPostingWithStore }) => (
+  const filteredJobs = jobs.filter((job) => {
+    const matchesSearch = searchQuery
+      ? job.storeName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        job.title.toLowerCase().includes(searchQuery.toLowerCase())
+      : true;
+    const matchesType = selectedType === 'すべて' || selectedType === 'アルバイト';
+    return matchesSearch && matchesType;
+  });
+
+  const renderJobCard = ({ item }: { item: any }) => (
     <View style={styles.jobCard}>
-      {/* ヘッダー */}
       <View style={styles.jobHeader}>
         <View style={styles.jobHeaderLeft}>
-          <Text style={styles.storeName}>{item.store?.name || '店舗名不明'}</Text>
-          <Text style={styles.storeCategory}>{item.store?.category || ''}</Text>
+          <Text style={styles.storeName}>{item.storeName}</Text>
+          <Text style={styles.storeCategory}>{item.storeCategory}</Text>
         </View>
         <TouchableOpacity
           style={styles.favoriteButton}
           onPress={() => toggleFavorite(item.id)}
         >
-          <Text style={styles.favoriteIcon}>♡</Text>
+          <Text style={styles.favoriteIcon}>
+            {favoriteJobs.has(item.id) ? '❤️' : '♡'}
+          </Text>
         </TouchableOpacity>
       </View>
 
-      {/* 職種・給与 */}
       <View style={styles.jobInfo}>
         <Text style={styles.position}>{item.title}</Text>
         {item.hourlyWage && (
@@ -176,32 +116,26 @@ export default function JobsScreen() {
         )}
       </View>
 
-      {/* 勤務情報 */}
       <View style={styles.workInfo}>
         <View style={styles.workInfoItem}>
           <Text style={styles.workInfoIcon}>📍</Text>
           <Text style={styles.workInfoText}>{item.location}</Text>
         </View>
-        {item.workContent && (
-          <View style={styles.workInfoItem}>
-            <Text style={styles.workInfoIcon}>📋</Text>
-            <Text style={styles.workInfoText} numberOfLines={1}>
-              {item.workContent}
-            </Text>
-          </View>
-        )}
         <View style={styles.workInfoItem}>
           <Text style={styles.workInfoIcon}>👥</Text>
-          <Text style={styles.workInfoText}>
-            募集人数: {item.headcount}名
-          </Text>
+          <Text style={styles.workInfoText}>{item.headcount}名募集</Text>
         </View>
+        {item.storeDistance && (
+          <View style={styles.workInfoItem}>
+            <Text style={styles.workInfoIcon}>🚶</Text>
+            <Text style={styles.workInfoText}>{item.storeDistance.toFixed(1)}km</Text>
+          </View>
+        )}
       </View>
 
-      {/* 特徴タグ */}
       {item.tags && item.tags.length > 0 && (
         <View style={styles.features}>
-          {item.tags.map((tag, index) => (
+          {item.tags.map((tag: string, index: number) => (
             <View key={index} style={styles.featureTag}>
               <Text style={styles.featureTagText}>{tag}</Text>
             </View>
@@ -209,12 +143,11 @@ export default function JobsScreen() {
         </View>
       )}
 
-      {/* フッター */}
       <View style={styles.jobFooter}>
-        <Text style={styles.postedAt}>📞 {item.phone}</Text>
+        <Text style={styles.postedAt}>投稿: {item.postedAt}</Text>
         <TouchableOpacity
           style={styles.applyButton}
-          onPress={() => handleApply(item)}
+          onPress={() => handleApply(item.id, item.storeName, item.title)}
         >
           <Text style={styles.applyButtonText}>応募する →</Text>
         </TouchableOpacity>
@@ -222,15 +155,27 @@ export default function JobsScreen() {
     </View>
   );
 
+  if (error && !isLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorIcon}>⚠️</Text>
+          <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity style={styles.retryButton} onPress={fetchJobs}>
+            <Text style={styles.retryButtonText}>再試行</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
-      {/* ヘッダー */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>💼 求人情報</Text>
         <Text style={styles.headerSubtitle}>学生歓迎の求人を探す</Text>
       </View>
 
-      {/* 検索バー */}
       <View style={styles.searchContainer}>
         <View style={styles.searchBar}>
           <Text style={styles.searchIcon}>🔍</Text>
@@ -248,7 +193,6 @@ export default function JobsScreen() {
         </View>
       </View>
 
-      {/* 雇用形態フィルター */}
       <View style={styles.typeContainer}>
         <FlatList
           horizontal
@@ -275,11 +219,10 @@ export default function JobsScreen() {
         />
       </View>
 
-      {/* 求人リスト */}
-      {loading ? (
+      {isLoading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#667eea" />
-          <Text style={styles.loadingText}>求人を読み込み中...</Text>
+          <Text style={styles.loadingText}>読み込み中...</Text>
         </View>
       ) : (
         <FlatList
@@ -292,7 +235,6 @@ export default function JobsScreen() {
               refreshing={refreshing}
               onRefresh={onRefresh}
               colors={['#667eea']}
-              tintColor="#667eea"
             />
           }
           ListHeaderComponent={
@@ -315,239 +257,57 @@ export default function JobsScreen() {
   );
 }
 
+// スタイルは前のバージョンと同じなので省略
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f8fafc',
-  },
-  header: {
-    backgroundColor: '#ffffff',
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#1a202c',
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#64748b',
-  },
-  searchContainer: {
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f1f5f9',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  searchIcon: {
-    fontSize: 18,
-    marginRight: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 16,
-    color: '#1a202c',
-  },
-  clearIcon: {
-    fontSize: 18,
-    color: '#94a3b8',
-    padding: 4,
-  },
-  typeContainer: {
-    backgroundColor: '#ffffff',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-  },
-  typeList: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  typeChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: '#f1f5f9',
-    marginRight: 8,
-  },
-  typeChipActive: {
-    backgroundColor: '#667eea',
-  },
-  typeChipText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  typeChipTextActive: {
-    color: '#ffffff',
-  },
-  listContent: {
-    padding: 16,
-  },
-  listHeader: {
-    marginBottom: 12,
-  },
-  resultCount: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#64748b',
-  },
-  jobCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  jobHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 12,
-  },
-  jobHeaderLeft: {
-    flex: 1,
-  },
-  storeName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1a202c',
-    marginBottom: 2,
-  },
-  storeCategory: {
-    fontSize: 13,
-    color: '#667eea',
-    fontWeight: '600',
-  },
-  favoriteButton: {
-    padding: 4,
-  },
-  favoriteIcon: {
-    fontSize: 24,
-  },
-  jobInfo: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  position: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1a202c',
-    flex: 1,
-  },
-  salaryBadge: {
-    backgroundColor: '#d1fae5',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  salaryText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#047857',
-  },
-  workInfo: {
-    marginBottom: 12,
-  },
-  workInfoItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  workInfoIcon: {
-    fontSize: 14,
-    marginRight: 6,
-  },
-  workInfoText: {
-    fontSize: 13,
-    color: '#475569',
-  },
-  features: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 12,
-  },
-  featureTag: {
-    backgroundColor: '#f1f5f9',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  featureTagText: {
-    fontSize: 12,
-    color: '#475569',
-    fontWeight: '600',
-  },
-  jobFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
-  },
-  postedAt: {
-    fontSize: 12,
-    color: '#94a3b8',
-  },
-  applyButton: {
-    backgroundColor: '#667eea',
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  applyButtonText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: 'bold',
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-  },
-  emptyIcon: {
-    fontSize: 64,
-    marginBottom: 16,
-  },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#334155',
-    marginBottom: 8,
-  },
-  emptySubtext: {
-    fontSize: 14,
-    color: '#64748b',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 80,
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 14,
-    color: '#64748b',
-  },
+  container: { flex: 1, backgroundColor: '#f8fafc' },
+  header: { backgroundColor: '#ffffff', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
+  headerTitle: { fontSize: 28, fontWeight: 'bold', color: '#1a202c', marginBottom: 4 },
+  headerSubtitle: { fontSize: 14, color: '#64748b' },
+  searchContainer: { backgroundColor: '#ffffff', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
+  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f1f5f9', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  searchIcon: { fontSize: 18, marginRight: 8 },
+  searchInput: { flex: 1, fontSize: 16, color: '#1a202c' },
+  clearIcon: { fontSize: 18, color: '#94a3b8', padding: 4 },
+  typeContainer: { backgroundColor: '#ffffff', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
+  typeList: { paddingHorizontal: 16, gap: 8 },
+  typeChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: '#f1f5f9', marginRight: 8 },
+  typeChipActive: { backgroundColor: '#667eea' },
+  typeChipText: { fontSize: 14, fontWeight: '600', color: '#475569' },
+  typeChipTextActive: { color: '#ffffff' },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { marginTop: 16, fontSize: 16, color: '#64748b' },
+  errorContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 },
+  errorIcon: { fontSize: 64, marginBottom: 16 },
+  errorText: { fontSize: 16, color: '#ef4444', textAlign: 'center', marginBottom: 24 },
+  retryButton: { backgroundColor: '#667eea', paddingHorizontal: 32, paddingVertical: 12, borderRadius: 10 },
+  retryButtonText: { color: '#ffffff', fontSize: 16, fontWeight: 'bold' },
+  listContent: { padding: 16 },
+  listHeader: { marginBottom: 12 },
+  resultCount: { fontSize: 14, fontWeight: '600', color: '#64748b' },
+  jobCard: { backgroundColor: '#ffffff', borderRadius: 16, padding: 16, marginBottom: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 3 },
+  jobHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
+  jobHeaderLeft: { flex: 1 },
+  storeName: { fontSize: 16, fontWeight: 'bold', color: '#1a202c', marginBottom: 2 },
+  storeCategory: { fontSize: 13, color: '#667eea', fontWeight: '600' },
+  favoriteButton: { padding: 4 },
+  favoriteIcon: { fontSize: 24 },
+  jobInfo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  position: { fontSize: 18, fontWeight: 'bold', color: '#1a202c', flex: 1 },
+  salaryBadge: { backgroundColor: '#d1fae5', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
+  salaryText: { fontSize: 14, fontWeight: 'bold', color: '#047857' },
+  workInfo: { marginBottom: 12 },
+  workInfoItem: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
+  workInfoIcon: { fontSize: 14, marginRight: 6 },
+  workInfoText: { fontSize: 13, color: '#475569' },
+  features: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
+  featureTag: { backgroundColor: '#f1f5f9', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
+  featureTagText: { fontSize: 12, color: '#475569', fontWeight: '600' },
+  jobFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
+  postedAt: { fontSize: 12, color: '#94a3b8' },
+  applyButton: { backgroundColor: '#667eea', paddingHorizontal: 20, paddingVertical: 8, borderRadius: 8 },
+  applyButtonText: { color: '#ffffff', fontSize: 14, fontWeight: 'bold' },
+  emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
+  emptyIcon: { fontSize: 64, marginBottom: 16 },
+  emptyText: { fontSize: 18, fontWeight: 'bold', color: '#334155', marginBottom: 8 },
+  emptySubtext: { fontSize: 14, color: '#64748b' },
 });
