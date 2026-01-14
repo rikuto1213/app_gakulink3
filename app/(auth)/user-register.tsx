@@ -13,12 +13,13 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import Constants from 'expo-constants';
 
-const API_URL = Platform.select({
-  ios: 'http://localhost:3000',
-  android: 'http://10.0.2.2:3000',
-  // 実機の場合: 'http://192.168.x.x:3000' (PCのIPアドレス)
-});
+const API_URL = Constants.expoConfig?.extra?.apiUrl || process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
+
+console.log('🔧 環境変数チェック:');
+console.log('- process.env.EXPO_PUBLIC_API_URL:', process.env.EXPO_PUBLIC_API_URL);
+console.log('- 最終的なAPI_URL:', API_URL);
 
 export default function UserRegisterScreen() {
   const router = useRouter();
@@ -27,11 +28,24 @@ export default function UserRegisterScreen() {
     email: '',
     password: '',
     confirmPassword: '',
+    gender: '',
+    birthDate: '',
+    university: '',
+    faculty: '',
+    grade: '',
+    city: '',
     isStudent: false,
   });
   const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
+    // デバッグログ追加
+    console.log('=== 📝 ユーザー登録開始 ===');
+    console.log('API URL:', API_URL);
+    console.log('Name:', formData.name);
+    console.log('Email:', formData.email);
+    console.log('isStudent:', formData.isStudent);
+    
     if (!formData.name || !formData.email || !formData.password) {
       Alert.alert('エラー', 'すべての項目を入力してください');
       return;
@@ -49,28 +63,51 @@ export default function UserRegisterScreen() {
 
     setLoading(true);
     try {
+      const requestBody = {
+        email: formData.email,
+        password: formData.password,
+        name: formData.name,
+        gender: formData.gender || undefined,
+        birthDate: formData.birthDate || undefined,
+        university: formData.university || undefined,
+        faculty: formData.faculty || undefined,
+        grade: formData.grade || undefined,
+        city: formData.city || undefined,
+        isStudent: formData.isStudent
+      };
+
+      console.log('🚀 API呼び出し開始...');
+      console.log('リクエストURL:', `${API_URL}/api/auth/user/register`);
+      console.log('リクエストボディ:', JSON.stringify({ ...requestBody, password: '***' }));
+
       const response = await fetch(`${API_URL}/api/auth/user/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: formData.email,
-          password: formData.password,
-        })
+        body: JSON.stringify(requestBody)
       });
 
+      console.log('📡 レスポンスステータス:', response.status);
+      console.log('📡 レスポンスOK:', response.ok);
+
       const data = await response.json();
+      console.log('📦 レスポンスデータ:', JSON.stringify(data, null, 2));
 
       if (!response.ok) {
         throw new Error(data.error || '登録に失敗しました');
       }
       
+      console.log('✅ 登録成功!');
       Alert.alert('成功', '登録が完了しました!', [
         { text: 'OK', onPress: () => router.replace('/(user)/stores') }
       ]);
     } catch (error) {
+      console.error('=== ❌ 登録エラー ===');
+      console.error('エラー詳細:', error);
+      console.error('エラーメッセージ:', error instanceof Error ? error.message : String(error));
       Alert.alert('エラー', error instanceof Error ? error.message : '登録に失敗しました');
     } finally {
       setLoading(false);
+      console.log('=== 登録処理終了 ===');
     }
   };
 
@@ -140,6 +177,100 @@ export default function UserRegisterScreen() {
                 onChangeText={(text) => setFormData({ ...formData, confirmPassword: text })}
                 secureTextEntry
                 autoCapitalize="none"
+              />
+            </View>
+
+            {/* 性別 */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>性別（任意）</Text>
+              <View style={styles.genderContainer}>
+                <TouchableOpacity
+                  style={[styles.genderButton, formData.gender === '男性' && styles.genderButtonActive]}
+                  onPress={() => setFormData({ ...formData, gender: '男性' })}
+                >
+                  <Text style={[styles.genderButtonText, formData.gender === '男性' && styles.genderButtonTextActive]}>
+                    男性
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.genderButton, formData.gender === '女性' && styles.genderButtonActive]}
+                  onPress={() => setFormData({ ...formData, gender: '女性' })}
+                >
+                  <Text style={[styles.genderButtonText, formData.gender === '女性' && styles.genderButtonTextActive]}>
+                    女性
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.genderButton, formData.gender === 'その他' && styles.genderButtonActive]}
+                  onPress={() => setFormData({ ...formData, gender: 'その他' })}
+                >
+                  <Text style={[styles.genderButtonText, formData.gender === 'その他' && styles.genderButtonTextActive]}>
+                    その他
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* 生年月日 */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>生年月日（任意）</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="2000-01-01"
+                value={formData.birthDate}
+                onChangeText={(text) => setFormData({ ...formData, birthDate: text })}
+                keyboardType="default"
+              />
+            </View>
+
+            {/* 大学 */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>大学（任意）</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="東京大学"
+                value={formData.university}
+                onChangeText={(text) => setFormData({ ...formData, university: text })}
+              />
+            </View>
+
+            {/* 学部 */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>学部（任意）</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="経済学部"
+                value={formData.faculty}
+                onChangeText={(text) => setFormData({ ...formData, faculty: text })}
+              />
+            </View>
+
+            {/* 学年 */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>学年（任意）</Text>
+              <View style={styles.gradeContainer}>
+                {['1年', '2年', '3年', '4年', '大学院'].map((grade) => (
+                  <TouchableOpacity
+                    key={grade}
+                    style={[styles.gradeButton, formData.grade === grade && styles.gradeButtonActive]}
+                    onPress={() => setFormData({ ...formData, grade })}
+                  >
+                    <Text style={[styles.gradeButtonText, formData.grade === grade && styles.gradeButtonTextActive]}>
+                      {grade}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* 市 */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>お住まいの市（任意）</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="渋谷区"
+                value={formData.city}
+                onChangeText={(text) => setFormData({ ...formData, city: text })}
               />
             </View>
 
@@ -292,5 +423,56 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#667eea',
     fontWeight: '600',
+  },
+  genderContainer: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  genderButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: '#f7fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    alignItems: 'center',
+  },
+  genderButtonActive: {
+    backgroundColor: '#667eea',
+    borderColor: '#667eea',
+  },
+  genderButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  genderButtonTextActive: {
+    color: '#ffffff',
+  },
+  gradeContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  gradeButton: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    backgroundColor: '#f7fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    alignItems: 'center',
+  },
+  gradeButtonActive: {
+    backgroundColor: '#667eea',
+    borderColor: '#667eea',
+  },
+  gradeButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  gradeButtonTextActive: {
+    color: '#ffffff',
   },
 });

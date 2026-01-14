@@ -1,5 +1,5 @@
 // app/(user)/student.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,155 +8,211 @@ import {
   SafeAreaView,
   FlatList,
   Alert,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
+import { useAuthStore } from '@/store/authStore';
+import Constants from 'expo-constants';
 
-// 仮の学割クーポンデータ
-const STUDENT_COUPONS = [
-  {
-    id: '1',
-    storeName: 'カフェ山田',
-    storeCategory: 'カフェ',
-    title: '学割ドリンク無料',
-    discount: 'ドリンク1杯無料',
-    description: 'お好きなドリンク1杯が無料!学生証の提示が必要です',
-    expiresAt: '2026-12-31',
-    usageLimit: '毎日OK',
-    distance: '0.3km',
-    isUsed: false,
-  },
-  {
-    id: '2',
-    storeName: 'ラーメン太郎',
-    storeCategory: 'ラーメン',
-    title: '学割ラーメン20%OFF',
-    discount: '20%OFF',
-    description: '全メニュー20%OFF!替え玉も対象です',
-    expiresAt: '2026-06-30',
-    usageLimit: '1日1回まで',
-    distance: '0.5km',
-    isUsed: false,
-  },
-  {
-    id: '3',
-    storeName: 'ハンバーガーキング',
-    storeCategory: 'ファストフード',
-    title: '学割セット500円引き',
-    discount: '500円OFF',
-    description: 'セットメニューが500円OFF!学生に大人気',
-    expiresAt: '2026-12-31',
-    usageLimit: '毎日OK',
-    distance: '1.2km',
-    isUsed: true,
-  },
-  {
-    id: '4',
-    storeName: 'カフェ山田',
-    storeCategory: 'カフェ',
-    title: 'ランチ学割10%OFF',
-    discount: '10%OFF',
-    description: 'ランチタイム(11:00-15:00)限定',
-    expiresAt: '2026-03-31',
-    usageLimit: '1人1回まで',
-    distance: '0.3km',
-    isUsed: false,
-  },
-  {
-    id: '5',
-    storeName: 'ピザハウス',
-    storeCategory: 'イタリアン',
-    title: '学割ピザ半額',
-    discount: '50%OFF',
-    description: 'Mサイズピザが半額!学生証必須',
-    expiresAt: '2026-09-30',
-    usageLimit: '週1回まで',
-    distance: '0.8km',
-    isUsed: false,
-  },
-];
+const API_URL = Constants.expoConfig?.extra?.apiUrl || process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
+
+// Prismaスキーマに基づいた型定義
+interface Coupon {
+  id: number;
+  code: number;
+  title: string;
+  description: string | null;
+  validUntil: string | null;
+  maxUsesPerUser: number;
+  maxUsesTotal: number | null;
+  totalUsedCount: number;
+  store?: {
+    id: string;
+    name: string;
+    category: string;
+    image: string | null;
+    location: string;
+    distance?: number;
+  };
+  usedByUsers?: {
+    id: number;
+    status: 'UNUSED' | 'USED';
+    usedCount: number;
+    usedAt: string | null;
+  }[];
+}
 
 const FILTER_OPTIONS = ['すべて', '未使用', '使用済み'];
 
 export default function StudentScreen() {
   const [selectedFilter, setSelectedFilter] = useState('すべて');
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { user } = useAuthStore();
 
-  const filteredCoupons = STUDENT_COUPONS.filter((coupon) => {
-    if (selectedFilter === '未使用') return !coupon.isUsed;
-    if (selectedFilter === '使用済み') return coupon.isUsed;
+  useEffect(() => {
+    fetchCoupons();
+  }, []);
+
+  const fetchCoupons = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch(`${API_URL}/api/coupons?includeStore=true&includeUsage=true`, {
+        headers: {
+          'Authorization': `Bearer ${user?.token}`,
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('クーポンの取得に失敗しました');
+      }
+
+      const data = await response.json();
+      setCoupons(data.coupons || []);
+    } catch (error) {
+      console.error('クーポン取得エラー:', error);
+      Alert.alert('エラー', 'クーポンの読み込みに失敗しました');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredCoupons = coupons.filter((coupon) => {
+    const isUsed = coupon.usedByUsers && coupon.usedByUsers.length > 0 && 
+                   coupon.usedByUsers[0].status === 'USED';
+    
+    if (selectedFilter === '未使用') return !isUsed;
+    if (selectedFilter === '使用済み') return isUsed;
     return true;
   });
 
-  const handleUseCoupon = (couponId: string, couponTitle: string) => {
+  const handleUseCoupon = async (coupon: Coupon) => {
+    if (!user) {
+      Alert.alert('エラー', 'ログインが必要です');
+      return;
+    }
+
+    const usedCount = coupon.usedByUsers?.[0]?.usedCount || 0;
+    if (usedCount >= coupon.maxUsesPerUser) {
+      Alert.alert('エラー', 'このクーポンは使用回数の上限に達しています');
+      return;
+    }
+
     Alert.alert(
       'クーポンを使用',
-      `「${couponTitle}」を使用しますか?\n\n店舗で学生証を提示してください。`,
+      `「${coupon.title}」を使用しますか?\n\n店舗で学生証を提示してください。`,
       [
         { text: 'キャンセル', style: 'cancel' },
         {
           text: '使用する',
-          onPress: () => {
-            Alert.alert('成功', 'クーポンを使用しました!');
-            // TODO: API呼び出しでクーポン使用を記録
+          onPress: async () => {
+            try {
+              const response = await fetch(`${API_URL}/api/coupons/${coupon.id}/use`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': `Bearer ${user.token}`,
+                },
+                body: JSON.stringify({ userId: user.id })
+              });
+
+              if (!response.ok) {
+                throw new Error('クーポンの使用に失敗しました');
+              }
+
+              Alert.alert('成功', 'クーポンを使用しました!');
+              fetchCoupons(); // リストを更新
+            } catch (error) {
+              console.error('クーポン使用エラー:', error);
+              Alert.alert('エラー', 'クーポンの使用に失敗しました');
+            }
           },
         },
       ]
     );
   };
 
-  const renderCouponCard = ({ item }: { item: typeof STUDENT_COUPONS[0] }) => (
-    <View style={[styles.couponCard, item.isUsed && styles.couponCardUsed]}>
-      {item.isUsed && (
-        <View style={styles.usedBadge}>
-          <Text style={styles.usedBadgeText}>使用済み</Text>
-        </View>
-      )}
+  const renderCouponCard = ({ item }: { item: Coupon }) => {
+    const isUsed = item.usedByUsers && item.usedByUsers.length > 0 && 
+                   item.usedByUsers[0].status === 'USED';
+    const usedCount = item.usedByUsers?.[0]?.usedCount || 0;
+    const defaultImage = 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=800';
 
-      {/* 店舗情報 */}
-      <View style={styles.storeInfo}>
-        <View style={styles.storeHeader}>
-          <Text style={styles.storeName}>{item.storeName}</Text>
-          <Text style={styles.distance}>📍 {item.distance}</Text>
-        </View>
-        <Text style={styles.storeCategory}>{item.storeCategory}</Text>
-      </View>
-
-      {/* クーポン情報 */}
-      <View style={styles.couponContent}>
-        <View style={styles.discountBadge}>
-          <Text style={styles.studentIcon}>🎓</Text>
-          <Text style={styles.discountText}>{item.discount}</Text>
-        </View>
-
-        <Text style={styles.couponTitle}>{item.title}</Text>
-        <Text style={styles.couponDescription}>{item.description}</Text>
-
-        {/* 利用条件 */}
-        <View style={styles.conditions}>
-          <View style={styles.conditionItem}>
-            <Text style={styles.conditionIcon}>📅</Text>
-            <Text style={styles.conditionText}>{item.expiresAt}まで</Text>
+    return (
+      <View style={[styles.couponCard, isUsed && styles.couponCardUsed]}>
+        {isUsed && (
+          <View style={styles.usedBadge}>
+            <Text style={styles.usedBadgeText}>使用済み</Text>
           </View>
-          <View style={styles.conditionItem}>
-            <Text style={styles.conditionIcon}>🔁</Text>
-            <Text style={styles.conditionText}>{item.usageLimit}</Text>
+        )}
+
+        {/* 店舗写真 */}
+        <Image
+          source={{ uri: item.store?.image || defaultImage }}
+          style={styles.storeImage}
+          resizeMode="cover"
+        />
+
+        {/* 店舗情報 */}
+        {item.store && (
+          <View style={styles.storeInfo}>
+            <View style={styles.storeHeader}>
+              <Text style={styles.storeName}>{item.store.name}</Text>
+              {item.store.distance && (
+                <Text style={styles.distance}>📍 {item.store.distance.toFixed(1)}km</Text>
+              )}
+            </View>
+            <Text style={styles.storeCategory}>{item.store.category}</Text>
+          </View>
+        )}
+
+        {/* クーポン情報 */}
+        <View style={styles.couponContent}>
+          <View style={styles.discountBadge}>
+            <Text style={styles.studentIcon}>🎓</Text>
+            <Text style={styles.discountText}>学割クーポン</Text>
+          </View>
+
+          <Text style={styles.couponTitle}>{item.title}</Text>
+          {item.description && (
+            <Text style={styles.couponDescription}>{item.description}</Text>
+          )}
+
+          {/* 利用条件 */}
+          <View style={styles.conditions}>
+            {item.validUntil && (
+              <View style={styles.conditionItem}>
+                <Text style={styles.conditionIcon}>📅</Text>
+                <Text style={styles.conditionText}>
+                  {new Date(item.validUntil).toLocaleDateString('ja-JP')}まで
+                </Text>
+              </View>
+            )}
+            <View style={styles.conditionItem}>
+              <Text style={styles.conditionIcon}>🔁</Text>
+              <Text style={styles.conditionText}>
+                {usedCount}/{item.maxUsesPerUser}回使用
+              </Text>
+            </View>
           </View>
         </View>
-      </View>
 
-      {/* アクションボタン */}
-      {!item.isUsed ? (
-        <TouchableOpacity
-          style={styles.useButton}
-          onPress={() => handleUseCoupon(item.id, item.title)}
-        >
-          <Text style={styles.useButtonText}>🎫 このクーポンを使う</Text>
-        </TouchableOpacity>
-      ) : (
-        <View style={styles.usedButton}>
-          <Text style={styles.usedButtonText}>✓ 使用済み</Text>
-        </View>
-      )}
-    </View>
-  );
+        {/* アクションボタン */}
+        {!isUsed && usedCount < item.maxUsesPerUser ? (
+          <TouchableOpacity
+            style={styles.useButton}
+            onPress={() => handleUseCoupon(item)}
+          >
+            <Text style={styles.useButtonText}>🎫 このクーポンを使う</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.usedButton}>
+            <Text style={styles.usedButtonText}>✓ 使用済み</Text>
+          </View>
+        )}
+      </View>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -202,20 +258,28 @@ export default function StudentScreen() {
         </Text>
       </View>
 
-      {/* クーポンリスト */}
-      <FlatList
-        data={filteredCoupons}
-        renderItem={renderCouponCard}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyIcon}>🎫</Text>
-            <Text style={styles.emptyText}>クーポンがありません</Text>
-            <Text style={styles.emptySubtext}>フィルターを変更してみてください</Text>
-          </View>
-        }
-      />
+      {/* ローディング */}
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#fbbf24" />
+          <Text style={styles.loadingText}>読み込み中...</Text>
+        </View>
+      ) : (
+        /* クーポンリスト */
+        <FlatList
+          data={filteredCoupons}
+          renderItem={renderCouponCard}
+          keyExtractor={(item) => item.id.toString()}
+          contentContainerStyle={styles.listContent}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyIcon}>🎫</Text>
+              <Text style={styles.emptyText}>クーポンがありません</Text>
+              <Text style={styles.emptySubtext}>フィルターを変更してみてください</Text>
+            </View>
+          }
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -337,6 +401,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: 'bold',
   },
+  storeImage: {
+    width: '100%',
+    height: 200,
+    backgroundColor: '#e2e8f0',
+  },
   storeInfo: {
     backgroundColor: '#fef3c7',
     padding: 12,
@@ -454,6 +523,17 @@ const styles = StyleSheet.create({
   },
   emptySubtext: {
     fontSize: 14,
+    color: '#64748b',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
     color: '#64748b',
   },
 });
