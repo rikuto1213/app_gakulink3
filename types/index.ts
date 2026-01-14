@@ -31,7 +31,7 @@ export type {
   StoreWithDistance,
   StoreStats,
   StoreAdvertisement,
-} from '.';
+} from './store';
 
 // Coupon types
 export type {

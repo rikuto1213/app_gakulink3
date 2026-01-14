@@ -9,9 +9,12 @@ import {
   Dimensions,
   Platform,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 // import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
+import { useStoreStore } from '@/store/storeStore';
+import type { StoreWithDistance } from '@/types';
 
 // 一時的なプレースホルダー - 開発ビルドが必要
 const MapPlaceholder = () => (
@@ -28,65 +31,6 @@ const MapPlaceholder = () => (
 
 const { width, height } = Dimensions.get('window');
 
-// 仮の店舗データ(座標付き)
-const STORE_MARKERS = [
-  {
-    id: '1',
-    name: 'カフェ山田',
-    category: 'カフェ',
-    coordinate: {
-      latitude: 35.6628,
-      longitude: 139.6983,
-    },
-    activeCoupons: 3,
-    hasStudentDiscount: true,
-  },
-  {
-    id: '2',
-    name: 'ラーメン太郎',
-    category: 'ラーメン',
-    coordinate: {
-      latitude: 35.6595,
-      longitude: 139.7004,
-    },
-    activeCoupons: 2,
-    hasStudentDiscount: true,
-  },
-  {
-    id: '3',
-    name: 'ピザハウス',
-    category: 'イタリアン',
-    coordinate: {
-      latitude: 35.6619,
-      longitude: 139.6945,
-    },
-    activeCoupons: 1,
-    hasStudentDiscount: false,
-  },
-  {
-    id: '4',
-    name: 'ハンバーガーキング',
-    category: 'ファストフード',
-    coordinate: {
-      latitude: 35.6567,
-      longitude: 139.7012,
-    },
-    activeCoupons: 5,
-    hasStudentDiscount: true,
-  },
-  {
-    id: '5',
-    name: '寿司処 海鮮',
-    category: '和食',
-    coordinate: {
-      latitude: 35.6588,
-      longitude: 139.6956,
-    },
-    activeCoupons: 2,
-    hasStudentDiscount: false,
-  },
-];
-
 // 初期位置(渋谷駅周辺)
 const INITIAL_REGION = {
   latitude: 35.6595,
@@ -96,35 +40,60 @@ const INITIAL_REGION = {
 };
 
 export default function MapScreen() {
-  const [selectedStore, setSelectedStore] = useState<typeof STORE_MARKERS[0] | null>(null);
+  const [selectedStore, setSelectedStore] = useState<StoreWithDistance | null>(null);
   const [showStudentOnly, setShowStudentOnly] = useState(false);
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
+  
+  // storeStoreから店舗データを取得
+  const { stores, isLoading, fetchStores } = useStoreStore();
 
   useEffect(() => {
-    (async () => {
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== 'granted') {
-          Alert.alert('権限エラー', '位置情報の権限が必要です');
-          return;
-        }
-
-        const location = await Location.getCurrentPositionAsync({});
-        setLocation(location);
-      } catch (error) {
-        console.error('位置情報の取得に失敗:', error);
-      }
-    })();
+    // 位置情報とストアデータを取得
+    initializeMap();
   }, []);
 
-  const filteredMarkers = STORE_MARKERS.filter(store => 
+  const initializeMap = async () => {
+    try {
+      // 位置情報の取得
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('権限エラー', '位置情報の権限が必要です');
+        // 権限がなくても店舗は表示
+        await fetchStores();
+        return;
+      }
+
+      const currentLocation = await Location.getCurrentPositionAsync({});
+      setLocation(currentLocation);
+
+      // 位置情報付きで店舗を取得
+      await fetchStores({
+        latitude: currentLocation.coords.latitude,
+        longitude: currentLocation.coords.longitude,
+        radiusKm: 5,
+      });
+    } catch (error) {
+      console.error('マップ初期化エラー:', error);
+      // エラーでも店舗は表示
+      await fetchStores();
+    }
+  };
+
+  const filteredStores = stores.filter(store => 
     !showStudentOnly || store.hasStudentDiscount
   );
 
   return (
     <SafeAreaView style={styles.container}>
       {/* 地図プレースホルダー */}
-      <MapPlaceholder />
+      {isLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#667eea" />
+          <Text style={styles.loadingText}>店舗を読み込み中...</Text>
+        </View>
+      ) : (
+        <MapPlaceholder />
+      )}
       {/* 
       <MapView
         provider={PROVIDER_GOOGLE}
@@ -133,10 +102,13 @@ export default function MapScreen() {
         showsUserLocation
         showsMyLocationButton
       >
-        {filteredMarkers.map((store) => (
+        {filteredStores.map((store) => (
           <Marker
             key={store.id}
-            coordinate={store.coordinate}
+            coordinate={{
+              latitude: store.lat || INITIAL_REGION.latitude,
+              longitude: store.lng || INITIAL_REGION.longitude,
+            }}
             onPress={() => setSelectedStore(store)}
           >
             <View style={styles.markerContainer}>
@@ -148,7 +120,7 @@ export default function MapScreen() {
                   {store.hasStudentDiscount ? '🎓' : '🏪'}
                 </Text>
               </View>
-              {store.hasStudentDiscount && (
+              {store.hasStudentDiscount && store.activeCoupons && (
                 <View style={styles.markerBadge}>
                   <Text style={styles.markerBadgeText}>{store.activeCoupons}</Text>
                 </View>
@@ -164,7 +136,7 @@ export default function MapScreen() {
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>📍 地図</Text>
           <Text style={styles.headerSubtitle}>
-            {filteredMarkers.length}件の店舗
+            {filteredStores.length}件の店舗
           </Text>
         </View>
       </View>
@@ -213,13 +185,15 @@ export default function MapScreen() {
               <Text style={styles.cardCategory}>{selectedStore.category}</Text>
             </View>
 
-            <View style={styles.cardCoupons}>
-              <View style={styles.couponBadge}>
-                <Text style={styles.couponBadgeText}>
-                  🎫 {selectedStore.activeCoupons}件のクーポン
-                </Text>
+            {selectedStore.activeCoupons && selectedStore.activeCoupons > 0 && (
+              <View style={styles.cardCoupons}>
+                <View style={styles.couponBadge}>
+                  <Text style={styles.couponBadgeText}>
+                    🎫 {selectedStore.activeCoupons}件のクーポン
+                  </Text>
+                </View>
               </View>
-            </View>
+            )}
 
             <View style={styles.cardActions}>
               <TouchableOpacity style={styles.directionButton}>
@@ -505,5 +479,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#475569',
     fontWeight: '600',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#64748b',
   },
 });

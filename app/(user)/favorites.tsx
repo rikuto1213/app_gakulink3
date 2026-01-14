@@ -1,5 +1,5 @@
 // app/(user)/favorites.tsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -8,68 +8,89 @@ import {
   SafeAreaView,
   FlatList,
   Alert,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
-
-// 仮のお気に入り店舗データ
-const FAVORITE_STORES = [
-  {
-    id: '1',
-    name: 'カフェ山田',
-    category: 'カフェ',
-    address: '渋谷区神南1-2-3',
-    distance: '0.3km',
-    rating: 4.5,
-    activeCoupons: 3,
-    hasNewCoupon: true,
-    image: '☕',
-  },
-  {
-    id: '2',
-    name: 'ラーメン太郎',
-    category: 'ラーメン',
-    address: '渋谷区道玄坂2-3-4',
-    distance: '0.5km',
-    rating: 4.8,
-    activeCoupons: 2,
-    hasNewCoupon: false,
-    image: '🍜',
-  },
-  {
-    id: '4',
-    name: 'ハンバーガーキング',
-    category: 'ファストフード',
-    address: '渋谷区桜丘町8-9-10',
-    distance: '1.2km',
-    rating: 4.6,
-    activeCoupons: 5,
-    hasNewCoupon: true,
-    image: '🍔',
-  },
-];
+import { useRouter } from 'expo-router';
+import { useFavoriteStore } from '@/store/favoriteStore';
+import { useAuthStore } from '@/store/authStore';
+import type { StoreWithDistance } from '@/types';
 
 export default function FavoritesScreen() {
-  const [favorites, setFavorites] = useState(FAVORITE_STORES);
+  const router = useRouter();
+  const { favorites, isLoading, error, fetchFavorites, removeFavorite, clearError } = useFavoriteStore();
+  const { user } = useAuthStore();
+  const [refreshing, setRefreshing] = useState(false);
 
-  const handleRemoveFavorite = (storeId: string, storeName: string) => {
+  useEffect(() => {
+    if (user?.id) {
+      loadFavorites();
+    }
+  }, [user]);
+
+  const loadFavorites = async () => {
+    if (user?.id) {
+      await fetchFavorites(user.id);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadFavorites();
+    setRefreshing(false);
+  };
+
+  const handleRemoveFavorite = (store: StoreWithDistance) => {
+    if (!user?.id) {
+      Alert.alert('エラー', 'ログインしてください');
+      return;
+    }
+
     Alert.alert(
       'お気に入りから削除',
-      `「${storeName}」をお気に入りから削除しますか?`,
+      `「${store.name}」をお気に入りから削除しますか?`,
       [
         { text: 'キャンセル', style: 'cancel' },
         {
           text: '削除',
           style: 'destructive',
-          onPress: () => {
-            setFavorites(favorites.filter(store => store.id !== storeId));
+          onPress: async () => {
+            try {
+              await removeFavorite(user.id, store.id);
+            } catch (err) {
+              Alert.alert('エラー', 'お気に入りの削除に失敗しました');
+            }
           },
         },
       ]
     );
   };
 
-  const renderStoreCard = ({ item }: { item: typeof FAVORITE_STORES[0] }) => (
-    <View style={styles.storeCard}>
-      {item.hasNewCoupon && (
+  const handleStorePress = (storeId: string) => {
+    // 店舗詳細画面への遷移（実装する場合）
+    // router.push(`/(user)/store/${storeId}`);
+  };
+
+  const handleExplorePress = () => {
+    router.push('/(user)/stores');
+  };
+
+  useEffect(() => {
+    if (error) {
+      Alert.alert('エラー', error, [
+        { text: 'OK', onPress: clearError }
+      ]);
+    }
+  }, [error]);
+
+  const renderStoreCard = ({ item }: { item: StoreWithDistance }) => (
+    <TouchableOpacity
+      style={styles.storeCard}
+      onPress={() => handleStorePress(item.id)}
+      activeOpacity={0.7}
+    >
+      {/* 新着クーポンバッジ（仮データ） */}
+      {item.hasStudentDiscount && (
         <View style={styles.newBadge}>
           <Text style={styles.newBadgeText}>🆕 新着</Text>
         </View>
@@ -78,16 +99,16 @@ export default function FavoritesScreen() {
       <View style={styles.cardContent}>
         {/* 店舗画像 */}
         <View style={styles.storeImageContainer}>
-          <Text style={styles.storeImage}>{item.image}</Text>
+          <Text style={styles.storeImage}>{item.image || '🏪'}</Text>
         </View>
 
         {/* 店舗情報 */}
         <View style={styles.storeInfo}>
           <View style={styles.storeHeader}>
-            <Text style={styles.storeName}>{item.name}</Text>
+            <Text style={styles.storeName} numberOfLines={1}>{item.name}</Text>
             <TouchableOpacity
               style={styles.favoriteButton}
-              onPress={() => handleRemoveFavorite(item.id, item.name)}
+              onPress={() => handleRemoveFavorite(item)}
             >
               <Text style={styles.favoriteIcon}>❤️</Text>
             </TouchableOpacity>
@@ -96,30 +117,56 @@ export default function FavoritesScreen() {
           <Text style={styles.storeCategory}>{item.category}</Text>
 
           <View style={styles.storeDetails}>
-            <View style={styles.ratingContainer}>
-              <Text style={styles.ratingStar}>⭐</Text>
-              <Text style={styles.ratingText}>{item.rating}</Text>
-            </View>
-            <Text style={styles.distance}>📍 {item.distance}</Text>
+            {item.rating && (
+              <View style={styles.ratingContainer}>
+                <Text style={styles.ratingStar}>⭐</Text>
+                <Text style={styles.ratingText}>{item.rating.toFixed(1)}</Text>
+              </View>
+            )}
+            {item.distance !== undefined && (
+              <Text style={styles.distance}>📍 {item.distance.toFixed(1)}km</Text>
+            )}
           </View>
 
-          <Text style={styles.address}>{item.address}</Text>
+          <Text style={styles.address} numberOfLines={1}>{item.location}</Text>
         </View>
       </View>
 
       {/* クーポン情報 */}
-      <View style={styles.couponSection}>
-        <View style={styles.couponInfo}>
-          <Text style={styles.couponCount}>
-            🎫 {item.activeCoupons}件のクーポン利用可能
-          </Text>
+      {item.activeCoupons !== undefined && item.activeCoupons > 0 && (
+        <View style={styles.couponSection}>
+          <View style={styles.couponInfo}>
+            <Text style={styles.couponCount}>
+              🎫 {item.activeCoupons}件のクーポン利用可能
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.viewButton}
+            onPress={() => handleStorePress(item.id)}
+          >
+            <Text style={styles.viewButtonText}>詳細を見る →</Text>
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity style={styles.viewButton}>
-          <Text style={styles.viewButtonText}>詳細を見る →</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+      )}
+    </TouchableOpacity>
   );
+
+  if (isLoading && favorites.length === 0) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <View style={styles.headerTop}>
+            <Text style={styles.headerTitle}>❤️ お気に入り</Text>
+          </View>
+          <Text style={styles.headerSubtitle}>お気に入りの店舗</Text>
+        </View>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#667eea" />
+          <Text style={styles.loadingText}>読み込み中...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -154,6 +201,14 @@ export default function FavoritesScreen() {
         renderItem={renderStoreCard}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={['#667eea']}
+            tintColor="#667eea"
+          />
+        }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>💔</Text>
@@ -161,7 +216,10 @@ export default function FavoritesScreen() {
             <Text style={styles.emptySubtext}>
               気になる店舗をお気に入りに追加しましょう!
             </Text>
-            <TouchableOpacity style={styles.exploreButton}>
+            <TouchableOpacity
+              style={styles.exploreButton}
+              onPress={handleExplorePress}
+            >
               <Text style={styles.exploreButtonText}>店舗を探す</Text>
             </TouchableOpacity>
           </View>
@@ -416,5 +474,16 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 80,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#64748b',
   },
 });

@@ -1,5 +1,5 @@
 // app/(user)/jobs.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,7 +9,13 @@ import {
   SafeAreaView,
   FlatList,
   Alert,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
+import Constants from 'expo-constants';
+import type { JobPostingWithStore } from '@/types';
+
+const API_URL = Constants.expoConfig?.extra?.apiUrl || process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
 
 // 仮の求人データ
 const JOB_LISTINGS = [
@@ -74,27 +80,63 @@ const JOB_LISTINGS = [
 const JOB_TYPES = ['すべて', 'アルバイト', 'パート', '正社員'];
 
 export default function JobsScreen() {
-  const [jobs, setJobs] = useState(JOB_LISTINGS);
+  const [jobs, setJobs] = useState<JobPostingWithStore[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedType, setSelectedType] = useState('すべて');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    fetchJobs();
+  }, []);
+
+  const fetchJobs = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch(`${API_URL}/api/jobs?includeStore=true`);
+      
+      if (!response.ok) {
+        throw new Error('求人情報の取得に失敗しました');
+      }
+
+      const data = await response.json();
+      setJobs(data.jobs || []);
+    } catch (error) {
+      console.error('求人取得エラー:', error);
+      Alert.alert('エラー', '求人情報の読み込みに失敗しました');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchJobs();
+    setRefreshing(false);
+  };
 
   const filteredJobs = jobs.filter((job) => {
-    const matchesSearch = job.storeName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         job.position.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesType = selectedType === 'すべて' || job.type === selectedType;
+    const matchesSearch = 
+      job.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      job.store?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      job.location?.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    // タイプフィルター（タグで判定）
+    const matchesType = selectedType === 'すべて' || 
+      job.tags?.includes(selectedType);
+    
     return matchesSearch && matchesType;
   });
 
-  const toggleFavorite = (jobId: string) => {
-    setJobs(jobs.map(job => 
-      job.id === jobId ? { ...job, isFavorite: !job.isFavorite } : job
-    ));
+  const toggleFavorite = (jobId: number) => {
+    // TODO: お気に入り機能を実装
+    Alert.alert('機能準備中', 'お気に入り機能は近日公開予定です');
   };
 
-  const handleApply = (jobId: string, storeName: string, position: string) => {
+  const handleApply = (job: JobPostingWithStore) => {
     Alert.alert(
       '応募確認',
-      `「${storeName} - ${position}」に応募しますか?`,
+      `「${job.store?.name || ''} - ${job.title}」に応募しますか?`,
       [
         { text: 'キャンセル', style: 'cancel' },
         {
@@ -108,63 +150,71 @@ export default function JobsScreen() {
     );
   };
 
-  const renderJobCard = ({ item }: { item: typeof JOB_LISTINGS[0] }) => (
+  const renderJobCard = ({ item }: { item: JobPostingWithStore }) => (
     <View style={styles.jobCard}>
       {/* ヘッダー */}
       <View style={styles.jobHeader}>
         <View style={styles.jobHeaderLeft}>
-          <Text style={styles.storeName}>{item.storeName}</Text>
-          <Text style={styles.storeCategory}>{item.storeCategory}</Text>
+          <Text style={styles.storeName}>{item.store?.name || '店舗名不明'}</Text>
+          <Text style={styles.storeCategory}>{item.store?.category || ''}</Text>
         </View>
         <TouchableOpacity
           style={styles.favoriteButton}
           onPress={() => toggleFavorite(item.id)}
         >
-          <Text style={styles.favoriteIcon}>
-            {item.isFavorite ? '❤️' : '♡'}
-          </Text>
+          <Text style={styles.favoriteIcon}>♡</Text>
         </TouchableOpacity>
       </View>
 
       {/* 職種・給与 */}
       <View style={styles.jobInfo}>
-        <Text style={styles.position}>{item.position}</Text>
-        <View style={styles.salaryBadge}>
-          <Text style={styles.salaryText}>{item.salary}</Text>
-        </View>
+        <Text style={styles.position}>{item.title}</Text>
+        {item.hourlyWage && (
+          <View style={styles.salaryBadge}>
+            <Text style={styles.salaryText}>{item.hourlyWage}</Text>
+          </View>
+        )}
       </View>
 
       {/* 勤務情報 */}
       <View style={styles.workInfo}>
         <View style={styles.workInfoItem}>
-          <Text style={styles.workInfoIcon}>📅</Text>
-          <Text style={styles.workInfoText}>{item.shift}</Text>
-        </View>
-        <View style={styles.workInfoItem}>
-          <Text style={styles.workInfoIcon}>⏰</Text>
-          <Text style={styles.workInfoText}>{item.workTime}</Text>
-        </View>
-        <View style={styles.workInfoItem}>
           <Text style={styles.workInfoIcon}>📍</Text>
-          <Text style={styles.workInfoText}>{item.distance}</Text>
+          <Text style={styles.workInfoText}>{item.location}</Text>
+        </View>
+        {item.workContent && (
+          <View style={styles.workInfoItem}>
+            <Text style={styles.workInfoIcon}>📋</Text>
+            <Text style={styles.workInfoText} numberOfLines={1}>
+              {item.workContent}
+            </Text>
+          </View>
+        )}
+        <View style={styles.workInfoItem}>
+          <Text style={styles.workInfoIcon}>👥</Text>
+          <Text style={styles.workInfoText}>
+            募集人数: {item.headcount}名
+          </Text>
         </View>
       </View>
 
       {/* 特徴タグ */}
-      <View style={styles.features}>
-        {item.features.map((feature, index) => (
-          <View key={index} style={styles.featureTag}>
-            <Text style={styles.featureTagText}>{feature}</Text>
-          </View>
-        ))}
-      </View>
+      {item.tags && item.tags.length > 0 && (
+        <View style={styles.features}>
+          {item.tags.map((tag, index) => (
+            <View key={index} style={styles.featureTag}>
+              <Text style={styles.featureTagText}>{tag}</Text>
+            </View>
+          ))}
+        </View>
+      )}
 
       {/* フッター */}
       <View style={styles.jobFooter}>
-        <Text style={styles.postedAt}>投稿: {item.postedAt}</Text>
+        <Text style={styles.postedAt}>📞 {item.phone}</Text>
         <TouchableOpacity
           style={styles.applyButton}
-          onPress={() => handleApply(item.id, item.storeName, item.position)}
+          onPress={() => handleApply(item)}
         >
           <Text style={styles.applyButtonText}>応募する →</Text>
         </TouchableOpacity>
@@ -226,26 +276,41 @@ export default function JobsScreen() {
       </View>
 
       {/* 求人リスト */}
-      <FlatList
-        data={filteredJobs}
-        renderItem={renderJobCard}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        ListHeaderComponent={
-          <View style={styles.listHeader}>
-            <Text style={styles.resultCount}>
-              {filteredJobs.length}件の求人
-            </Text>
-          </View>
-        }
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyIcon}>📋</Text>
-            <Text style={styles.emptyText}>求人が見つかりませんでした</Text>
-            <Text style={styles.emptySubtext}>検索条件を変更してみてください</Text>
-          </View>
-        }
-      />
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#667eea" />
+          <Text style={styles.loadingText}>求人を読み込み中...</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={filteredJobs}
+          renderItem={renderJobCard}
+          keyExtractor={(item) => item.id.toString()}
+          contentContainerStyle={styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={['#667eea']}
+              tintColor="#667eea"
+            />
+          }
+          ListHeaderComponent={
+            <View style={styles.listHeader}>
+              <Text style={styles.resultCount}>
+                {filteredJobs.length}件の求人
+              </Text>
+            </View>
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyIcon}>📋</Text>
+              <Text style={styles.emptyText}>求人が見つかりませんでした</Text>
+              <Text style={styles.emptySubtext}>検索条件を変更してみてください</Text>
+            </View>
+          }
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -471,6 +536,17 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   emptySubtext: {
+    fontSize: 14,
+    color: '#64748b',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 80,
+  },
+  loadingText: {
+    marginTop: 12,
     fontSize: 14,
     color: '#64748b',
   },
