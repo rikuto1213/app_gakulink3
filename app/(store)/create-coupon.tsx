@@ -15,10 +15,41 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import apiClient from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
+import { Weekday } from '@/types';
 
 type DiscountType = 'percentage' | 'fixed' | 'free_item';
 type TargetType = 'all' | 'partial';
 type UsageLimitType = 'once' | 'daily' | 'unlimited';
+
+type WeeklyRuleEditorRow = {
+  enabled: boolean;
+  allDay: boolean;
+  startTime: string;
+  endTime: string;
+};
+
+const WEEKDAYS: Array<{ weekday: Weekday; label: string }> = [
+  { weekday: Weekday.MON, label: '月' },
+  { weekday: Weekday.TUE, label: '火' },
+  { weekday: Weekday.WED, label: '水' },
+  { weekday: Weekday.THU, label: '木' },
+  { weekday: Weekday.FRI, label: '金' },
+  { weekday: Weekday.SAT, label: '土' },
+  { weekday: Weekday.SUN, label: '日' },
+];
+
+function createInitialWeeklyRuleState(): Record<Weekday, WeeklyRuleEditorRow> {
+  return Object.fromEntries(
+    WEEKDAYS.map(({ weekday }) => [
+      weekday,
+      { enabled: false, allDay: false, startTime: '', endTime: '' },
+    ])
+  ) as Record<Weekday, WeeklyRuleEditorRow>;
+}
+
+function isValidTimeString(v: string) {
+  return /^([01]\d|2[0-3]):([0-5]\d)$/.test(v.trim());
+}
 
 export default function CreateCouponScreen() {
   const router = useRouter();
@@ -39,6 +70,87 @@ export default function CreateCouponScreen() {
   });
 
   const [loading, setLoading] = useState(false);
+  const [isLoadingCoupon, setIsLoadingCoupon] = useState(false);
+
+  const [useWeeklyRules, setUseWeeklyRules] = useState(false);
+  const [weeklyRuleState, setWeeklyRuleState] = useState<Record<Weekday, WeeklyRuleEditorRow>>(
+    createInitialWeeklyRuleState()
+  );
+
+  useEffect(() => {
+    if (!isEditing) return;
+    if (!storeUser?.storeId) return;
+    if (!params.couponId) return;
+
+    void (async () => {
+      try {
+        setIsLoadingCoupon(true);
+        const res = await apiClient.get<any>(
+          `/api/admin/stores/${storeUser.storeId}/coupons/${params.couponId}`
+        );
+
+        if (!res.success) {
+          Alert.alert('エラー', res.error || 'クーポン情報の取得に失敗しました');
+          return;
+        }
+
+        const coupon = (res.data as any)?.coupon ?? res.data;
+        if (!coupon) {
+          Alert.alert('エラー', 'クーポン情報の取得に失敗しました');
+          return;
+        }
+
+        setFormData((prev) => ({
+          ...prev,
+          title: coupon.title ?? '',
+          discountType: (coupon.discountType ?? prev.discountType) as DiscountType,
+          discountValue: coupon.discountValue ? String(coupon.discountValue) : prev.discountValue,
+          targetType: (coupon.targetType ?? prev.targetType) as TargetType,
+          targetDetails: coupon.targetDetails ?? '',
+          requiresStudentId: !!coupon.requiresStudentId,
+          usageLimit:
+            coupon.maxUsesPerUser === -1
+              ? 'unlimited'
+              : coupon.maxUsesPerUser === 1
+                ? 'once'
+                : 'daily',
+          expiresAt: coupon.validUntil ? String(coupon.validUntil).slice(0, 10) : '',
+          isActive: coupon.isActive !== undefined ? !!coupon.isActive : prev.isActive,
+        }));
+
+        const rules: any[] = Array.isArray(coupon.weeklyRules) ? coupon.weeklyRules : [];
+        if (rules.length > 0) {
+          setUseWeeklyRules(true);
+          const nextState = createInitialWeeklyRuleState();
+          for (const r of rules) {
+            const weekday = r.weekday as Weekday;
+            if (!weekday) continue;
+            if (!(weekday in nextState)) continue;
+
+            const startTime = r.startTime ?? '';
+            const endTime = r.endTime ?? '';
+            const isAllDay = r.startTime === null && r.endTime === null;
+
+            nextState[weekday] = {
+              enabled: true,
+              allDay: isAllDay,
+              startTime: isAllDay ? '' : String(startTime),
+              endTime: isAllDay ? '' : String(endTime),
+            };
+          }
+          setWeeklyRuleState(nextState);
+        } else {
+          setUseWeeklyRules(false);
+          setWeeklyRuleState(createInitialWeeklyRuleState());
+        }
+      } catch (e: any) {
+        console.error('Load coupon error:', e);
+        Alert.alert('エラー', e?.message || 'クーポン情報の取得に失敗しました');
+      } finally {
+        setIsLoadingCoupon(false);
+      }
+    })();
+  }, [isEditing, params.couponId, storeUser?.storeId]);
 
   const handleSave = async () => {
     if (!storeUser?.storeId) {
@@ -53,6 +165,34 @@ export default function CreateCouponScreen() {
 
     setLoading(true);
     try {
+      const weeklyRulesPayload: Array<{
+        weekday: Weekday;
+        startTime: string | null;
+        endTime: string | null;
+      }> = [];
+
+      if (useWeeklyRules) {
+        for (const { weekday } of WEEKDAYS) {
+          const row = weeklyRuleState[weekday];
+          if (!row?.enabled) continue;
+
+          if (row.allDay) {
+            weeklyRulesPayload.push({ weekday, startTime: null, endTime: null });
+            continue;
+          }
+
+          if (!isValidTimeString(row.startTime) || !isValidTimeString(row.endTime)) {
+            throw new Error('利用可能時間は HH:MM 形式で入力してください');
+          }
+
+          weeklyRulesPayload.push({
+            weekday,
+            startTime: row.startTime.trim(),
+            endTime: row.endTime.trim(),
+          });
+        }
+      }
+
       const payload = {
         title: formData.title,
         description: '',
@@ -64,6 +204,7 @@ export default function CreateCouponScreen() {
         maxUsesPerUser: formData.usageLimit === 'once' ? 1 : formData.usageLimit === 'daily' ? 999 : -1,
         expiresAt: formData.expiresAt || null,
         isActive: formData.isActive,
+        weeklyRules: weeklyRulesPayload,
       };
 
       let response;
@@ -99,7 +240,7 @@ export default function CreateCouponScreen() {
       }
     } catch (error) {
       console.error('Save error:', error);
-      Alert.alert('エラー', '保存に失敗しました');
+      Alert.alert('エラー', (error as any)?.message || '保存に失敗しました');
     } finally {
       setLoading(false);
     }
@@ -373,14 +514,132 @@ export default function CreateCouponScreen() {
             )}
           </View>
 
+          {/* 利用可能時間（曜日別） */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>⏰ 利用可能時間（曜日別）</Text>
+
+            <TouchableOpacity
+              style={styles.checkboxContainer}
+              onPress={() => setUseWeeklyRules((v) => !v)}
+            >
+              <View style={[styles.checkbox, useWeeklyRules && styles.checkboxChecked]}>
+                {useWeeklyRules && <Text style={styles.checkmark}>✓</Text>}
+              </View>
+              <Text style={styles.checkboxLabel}>このクーポン専用の時間設定を使う</Text>
+            </TouchableOpacity>
+
+            <Text style={styles.helperText}>
+              ※ ここで設定しない場合は、店舗の時間設定が適用されます（ある場合）。
+            </Text>
+
+            {useWeeklyRules && (
+              <View style={styles.weeklyRulesContainer}>
+                {WEEKDAYS.map(({ weekday, label }) => {
+                  const row = weeklyRuleState[weekday];
+                  return (
+                    <View key={weekday} style={styles.weekdayRow}>
+                      <View style={styles.weekdayHeaderRow}>
+                        <Text style={styles.weekdayLabel}>{label}</Text>
+                        <TouchableOpacity
+                          style={styles.weekdayToggle}
+                          onPress={() =>
+                            setWeeklyRuleState((prev) => ({
+                              ...prev,
+                              [weekday]: {
+                                ...prev[weekday],
+                                enabled: !prev[weekday].enabled,
+                              },
+                            }))
+                          }
+                        >
+                          <Text style={styles.weekdayToggleText}>
+                            {row.enabled ? '設定する' : '未設定'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+
+                      {row.enabled && (
+                        <View style={styles.weekdayBody}>
+                          <TouchableOpacity
+                            style={styles.checkboxContainer}
+                            onPress={() =>
+                              setWeeklyRuleState((prev) => ({
+                                ...prev,
+                                [weekday]: {
+                                  ...prev[weekday],
+                                  allDay: !prev[weekday].allDay,
+                                },
+                              }))
+                            }
+                          >
+                            <View style={[styles.checkbox, row.allDay && styles.checkboxChecked]}>
+                              {row.allDay && <Text style={styles.checkmark}>✓</Text>}
+                            </View>
+                            <Text style={styles.checkboxLabel}>終日利用可</Text>
+                          </TouchableOpacity>
+
+                          {!row.allDay && (
+                            <View style={styles.timeRow}>
+                              <View style={styles.timeInputGroup}>
+                                <Text style={styles.timeLabel}>開始</Text>
+                                <TextInput
+                                  style={styles.timeInput}
+                                  placeholder="10:00"
+                                  value={row.startTime}
+                                  onChangeText={(text) =>
+                                    setWeeklyRuleState((prev) => ({
+                                      ...prev,
+                                      [weekday]: {
+                                        ...prev[weekday],
+                                        startTime: text,
+                                      },
+                                    }))
+                                  }
+                                  autoCapitalize="none"
+                                />
+                              </View>
+                              <Text style={styles.timeSeparator}>〜</Text>
+                              <View style={styles.timeInputGroup}>
+                                <Text style={styles.timeLabel}>終了</Text>
+                                <TextInput
+                                  style={styles.timeInput}
+                                  placeholder="18:00"
+                                  value={row.endTime}
+                                  onChangeText={(text) =>
+                                    setWeeklyRuleState((prev) => ({
+                                      ...prev,
+                                      [weekday]: {
+                                        ...prev[weekday],
+                                        endTime: text,
+                                      },
+                                    }))
+                                  }
+                                  autoCapitalize="none"
+                                />
+                              </View>
+                            </View>
+                          )}
+
+                          <Text style={styles.helperText}>
+                            ※ 日跨ぎ（例: 22:00〜02:00）も設定できます。
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+
           {/* 保存ボタン */}
           <TouchableOpacity
             style={[styles.saveButton, loading && styles.saveButtonDisabled]}
             onPress={handleSave}
-            disabled={loading}
+            disabled={loading || isLoadingCoupon}
           >
             <Text style={styles.saveButtonText}>
-              {loading ? '保存中...' : isEditing ? '更新する' : '作成する'}
+              {isLoadingCoupon ? '読み込み中...' : loading ? '保存中...' : isEditing ? '更新する' : '作成する'}
             </Text>
           </TouchableOpacity>
         </ScrollView>
@@ -510,6 +769,79 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#94a3b8',
     marginTop: 8,
+  },
+  weeklyRulesContainer: {
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 12,
+    backgroundColor: '#ffffff',
+    overflow: 'hidden',
+  },
+  weekdayRow: {
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+  weekdayHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#f8fafc',
+  },
+  weekdayLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1a202c',
+  },
+  weekdayToggle: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+  },
+  weekdayToggleText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0f766e',
+  },
+  weekdayBody: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#ffffff',
+  },
+  timeRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 10,
+    marginTop: 8,
+  },
+  timeInputGroup: {
+    flex: 1,
+  },
+  timeLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748b',
+    marginBottom: 6,
+  },
+  timeInput: {
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    backgroundColor: '#f7fafc',
+  },
+  timeSeparator: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#334155',
+    paddingBottom: 10,
   },
   saveButton: {
     backgroundColor: '#10b981',
