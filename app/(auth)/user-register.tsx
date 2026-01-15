@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
+import { useAuthStore } from '@/store/authStore';
 
 const API_URL = Constants.expoConfig?.extra?.apiUrl || process.env.EXPO_PUBLIC_API_URL || 'https://gakulink-backend.vercel.app';
 
@@ -23,6 +24,7 @@ console.log('- 最終的なAPI_URL:', API_URL);
 
 export default function UserRegisterScreen() {
   const router = useRouter();
+  const { registerUser } = useAuthStore();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -97,6 +99,21 @@ export default function UserRegisterScreen() {
       }
       
       console.log('✅ 登録成功!');
+      
+      // 登録成功時、authStoreにユーザー情報を保存
+      await registerUser({
+        id: data.user.id,
+        email: data.user.email,
+        name: data.user.name,
+        gender: data.user.gender,
+        birthDate: data.user.birthDate,
+        university: data.user.university,
+        faculty: data.user.faculty,
+        grade: data.user.grade,
+        city: data.user.city,
+        isStudent: data.user.isStudent,
+      });
+      
       Alert.alert('成功', '登録が完了しました!', [
         { text: 'OK', onPress: () => router.replace('/(user)/stores') }
       ]);

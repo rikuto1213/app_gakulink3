@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
+  Image,
 } from 'react-native';
 import { useStoreStore } from '@/store/storeStore';
 import { useFavoriteStore } from '@/store/favoriteStore';
@@ -19,8 +20,8 @@ import { useAuthStore } from '@/store/authStore';
 const CATEGORIES = ['すべて', 'カフェ', 'ラーメン', 'イタリアン', 'ファストフード', '和食'];
 
 export default function StoresScreen() {
-  const { stores, isLoading, fetchS, isFavorite, fetchFavoritestores } = useStoreStore();
-  const { favorites, toggleFavorite } = useFavoriteStore();
+  const { stores, isLoading, fetchStores } = useStoreStore();
+  const { favorites, toggleFavorite, isFavorite, fetchFavorites } = useFavoriteStore();
   const { user } = useAuthStore();
   
   const [searchQuery, setSearchQuery] = useState('');
@@ -87,9 +88,17 @@ export default function StoresScreen() {
     <TouchableOpacity style={styles.storeCard}>
       {/* 店舗画像・アイコン */}
       <View style={styles.storeImageContainer}>
-        <Text style={styles.storeImage}>{item.image || '🏪'}</Text>
+        {item.imageUrl || item.image ? (
+          <Image 
+            source={{ uri: item.imageUrl || item.image }} 
+            style={styles.storeImagePhoto}
+            resizeMode="cover"
+          />
+        ) : (
+          <Text style={styles.storeImage}>🏪</Text>
+        )}
         {item.hasStudentDiscount && (
-          <View style={styles.studentBadge}>, item.name
+          <View style={styles.studentBadge}>
             <Text style={styles.studentBadgeText}>🎓</Text>
           </View>
         )}
@@ -101,7 +110,7 @@ export default function StoresScreen() {
           <Text style={styles.storeName}>{item.name}</Text>
           <TouchableOpacity 
             style={styles.favoriteButton}
-            onPress={() => handleToggleFavorite(item.id)}
+            onPress={() => handleToggleFavorite(item.id, item.name)}
           >
             <Text style={styles.favoriteIcon}>
               {isFavorite(item.id) ? '❤️' : '♡'}
@@ -381,6 +390,10 @@ const styles = StyleSheet.create({
   },
   storeImage: {
     fontSize: 48,
+  },
+  storeImagePhoto: {
+    width: '100%',
+    height: '100%',
   },
   studentBadge: {
     position: 'absolute',

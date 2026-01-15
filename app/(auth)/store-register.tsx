@@ -14,11 +14,13 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
+import { useAuthStore } from '@/store/authStore';
 
 const API_URL = Constants.expoConfig?.extra?.apiUrl || process.env.EXPO_PUBLIC_API_URL || 'https://gakulink-backend.vercel.app';
 
 export default function StoreRegisterScreen() {
   const router = useRouter();
+  const { registerStore } = useAuthStore();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -70,6 +72,17 @@ export default function StoreRegisterScreen() {
       if (!response.ok) {
         throw new Error(data.error || '登録に失敗しました');
       }
+      
+      // 登録成功時、authStoreに店舗情報を保存
+      await registerStore({
+        id: data.store.id,
+        email: data.store.email,
+        storeName: data.store.storeName,
+        address: data.store.address,
+        phone: data.store.phone,
+        businessHours: data.store.businessHours,
+        closedDays: data.store.closedDays,
+      });
       
       Alert.alert('成功', '店舗登録が完了しました!', [
         { text: 'OK', onPress: () => router.replace('/(store)/coupons') }
