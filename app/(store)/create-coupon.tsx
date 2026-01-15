@@ -11,11 +11,13 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  Modal,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import apiClient from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { Weekday } from '@/types';
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 type DiscountType = 'percentage' | 'fixed' | 'free_item';
 type TargetType = 'all' | 'partial';
@@ -51,6 +53,22 @@ function isValidTimeString(v: string) {
   return /^([01]\d|2[0-3]):([0-5]\d)$/.test(v.trim());
 }
 
+function pad2(v: number) {
+  return v.toString().padStart(2, '0');
+}
+
+function formatTime(date: Date) {
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+function timeStringToDate(time: string, fallback: Date) {
+  if (!isValidTimeString(time)) return fallback;
+  const [h, m] = time.split(':').map((v) => parseInt(v, 10));
+  const d = new Date(fallback);
+  d.setHours(h, m, 0, 0);
+  return d;
+}
+
 export default function CreateCouponScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
@@ -76,6 +94,42 @@ export default function CreateCouponScreen() {
   const [weeklyRuleState, setWeeklyRuleState] = useState<Record<Weekday, WeeklyRuleEditorRow>>(
     createInitialWeeklyRuleState()
   );
+
+  const [timePickerOpen, setTimePickerOpen] = useState(false);
+  const [timePickerWeekday, setTimePickerWeekday] = useState<Weekday | null>(null);
+  const [timePickerField, setTimePickerField] = useState<'start' | 'end' | null>(null);
+  const [timePickerValue, setTimePickerValue] = useState<Date>(new Date());
+
+  const openTimePicker = (weekday: Weekday, field: 'start' | 'end') => {
+    const row = weeklyRuleState[weekday];
+    const now = new Date();
+    const fallback = new Date(now);
+    fallback.setHours(field === 'start' ? 10 : 18, 0, 0, 0);
+
+    const current = row?.[field === 'start' ? 'startTime' : 'endTime'] || '';
+    setTimePickerValue(timeStringToDate(current, fallback));
+    setTimePickerWeekday(weekday);
+    setTimePickerField(field);
+    setTimePickerOpen(true);
+  };
+
+  const closeTimePicker = () => {
+    setTimePickerOpen(false);
+    setTimePickerWeekday(null);
+    setTimePickerField(null);
+  };
+
+  const commitPickedTime = (picked: Date) => {
+    if (!timePickerWeekday || !timePickerField) return;
+    const value = formatTime(picked);
+    setWeeklyRuleState((prev) => ({
+      ...prev,
+      [timePickerWeekday]: {
+        ...prev[timePickerWeekday],
+        [timePickerField === 'start' ? 'startTime' : 'endTime']: value,
+      },
+    }));
+  };
 
   useEffect(() => {
     if (!isEditing) return;
@@ -548,6 +602,15 @@ export default function CreateCouponScreen() {
                               [weekday]: {
                                 ...prev[weekday],
                                 enabled: !prev[weekday].enabled,
+                                // 有効化した直後に空だと保存で弾かれるので、デフォルトを入れる
+                                startTime:
+                                  !prev[weekday].enabled && !prev[weekday].allDay && !prev[weekday].startTime
+                                    ? '10:00'
+                                    : prev[weekday].startTime,
+                                endTime:
+                                  !prev[weekday].enabled && !prev[weekday].allDay && !prev[weekday].endTime
+                                    ? '18:00'
+                                    : prev[weekday].endTime,
                               },
                             }))
                           }
@@ -582,40 +645,22 @@ export default function CreateCouponScreen() {
                             <View style={styles.timeRow}>
                               <View style={styles.timeInputGroup}>
                                 <Text style={styles.timeLabel}>開始</Text>
-                                <TextInput
-                                  style={styles.timeInput}
-                                  placeholder="10:00"
-                                  value={row.startTime}
-                                  onChangeText={(text) =>
-                                    setWeeklyRuleState((prev) => ({
-                                      ...prev,
-                                      [weekday]: {
-                                        ...prev[weekday],
-                                        startTime: text,
-                                      },
-                                    }))
-                                  }
-                                  autoCapitalize="none"
-                                />
+                                <TouchableOpacity
+                                  style={styles.timePickerButton}
+                                  onPress={() => openTimePicker(weekday, 'start')}
+                                >
+                                  <Text style={styles.timePickerButtonText}>{row.startTime || '10:00'}</Text>
+                                </TouchableOpacity>
                               </View>
                               <Text style={styles.timeSeparator}>〜</Text>
                               <View style={styles.timeInputGroup}>
                                 <Text style={styles.timeLabel}>終了</Text>
-                                <TextInput
-                                  style={styles.timeInput}
-                                  placeholder="18:00"
-                                  value={row.endTime}
-                                  onChangeText={(text) =>
-                                    setWeeklyRuleState((prev) => ({
-                                      ...prev,
-                                      [weekday]: {
-                                        ...prev[weekday],
-                                        endTime: text,
-                                      },
-                                    }))
-                                  }
-                                  autoCapitalize="none"
-                                />
+                                <TouchableOpacity
+                                  style={styles.timePickerButton}
+                                  onPress={() => openTimePicker(weekday, 'end')}
+                                >
+                                  <Text style={styles.timePickerButtonText}>{row.endTime || '18:00'}</Text>
+                                </TouchableOpacity>
                               </View>
                             </View>
                           )}
@@ -642,6 +687,59 @@ export default function CreateCouponScreen() {
               {isLoadingCoupon ? '読み込み中...' : loading ? '保存中...' : isEditing ? '更新する' : '作成する'}
             </Text>
           </TouchableOpacity>
+
+          {/* TimePicker */}
+          {timePickerOpen && Platform.OS === 'android' && (
+            <DateTimePicker
+              mode="time"
+              value={timePickerValue}
+              is24Hour
+              onChange={(event, selectedDate) => {
+                // Android はダイアログを閉じるために必ず一度閉じる
+                setTimePickerOpen(false);
+
+                // event.type === 'dismissed' の時は selectedDate が undefined
+                if (!selectedDate) return;
+                commitPickedTime(selectedDate);
+              }}
+            />
+          )}
+
+          <Modal
+            visible={timePickerOpen && Platform.OS === 'ios'}
+            transparent
+            animationType="fade"
+            onRequestClose={closeTimePicker}
+          >
+            <View style={styles.timePickerOverlay}>
+              <View style={styles.timePickerModal}>
+                <View style={styles.timePickerModalHeader}>
+                  <TouchableOpacity onPress={closeTimePicker}>
+                    <Text style={styles.timePickerModalCancel}>キャンセル</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.timePickerModalTitle}>時間を選択</Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      commitPickedTime(timePickerValue);
+                      closeTimePicker();
+                    }}
+                  >
+                    <Text style={styles.timePickerModalOk}>OK</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <DateTimePicker
+                  mode="time"
+                  display="spinner"
+                  value={timePickerValue}
+                  is24Hour
+                  onChange={(_, selectedDate) => {
+                    if (selectedDate) setTimePickerValue(selectedDate);
+                  }}
+                />
+              </View>
+            </View>
+          </Modal>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -837,11 +935,60 @@ const styles = StyleSheet.create({
     fontSize: 14,
     backgroundColor: '#f7fafc',
   },
+  timePickerButton: {
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: '#f7fafc',
+  },
+  timePickerButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
   timeSeparator: {
     fontSize: 14,
     fontWeight: '700',
     color: '#334155',
     paddingBottom: 10,
+  },
+  timePickerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'flex-end',
+  },
+  timePickerModal: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    paddingTop: 8,
+    paddingBottom: 20,
+  },
+  timePickerModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
+  timePickerModalTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  timePickerModalCancel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#64748b',
+  },
+  timePickerModalOk: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#10b981',
   },
   saveButton: {
     backgroundColor: '#10b981',

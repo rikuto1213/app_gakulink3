@@ -59,7 +59,8 @@
           "locationAlwaysAndWhenInUsePermission": "このアプリは近くの店舗を表示するために位置情報を使用します。"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true
