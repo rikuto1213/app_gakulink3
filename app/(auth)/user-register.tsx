@@ -26,7 +26,6 @@ export default function UserRegisterScreen() {
   const router = useRouter();
   const { registerUser } = useAuthStore();
   const [formData, setFormData] = useState({
-    name: '',
     email: '',
     password: '',
     confirmPassword: '',
@@ -36,20 +35,17 @@ export default function UserRegisterScreen() {
     faculty: '',
     grade: '',
     city: '',
-    isStudent: false,
   });
   const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
     // デバッグログ追加
     console.log('=== 📝 ユーザー登録開始 ===');
-    console.log('API URL:', API_URL);
-    console.log('Name:', formData.name);
     console.log('Email:', formData.email);
-    console.log('isStudent:', formData.isStudent);
+    console.log('Password length:', formData.password.length);
     
-    if (!formData.name || !formData.email || !formData.password) {
-      Alert.alert('エラー', 'すべての項目を入力してください');
+    if (!formData.email || !formData.password) {
+      Alert.alert('エラー', 'メールアドレスとパスワードを入力してください');
       return;
     }
 
@@ -65,54 +61,23 @@ export default function UserRegisterScreen() {
 
     setLoading(true);
     try {
-      const requestBody = {
+      const requestData = {
         email: formData.email,
         password: formData.password,
-        name: formData.name,
         gender: formData.gender || undefined,
         birthDate: formData.birthDate || undefined,
         university: formData.university || undefined,
         faculty: formData.faculty || undefined,
         grade: formData.grade || undefined,
         city: formData.city || undefined,
-        isStudent: formData.isStudent
       };
 
-      console.log('🚀 API呼び出し開始...');
-      console.log('リクエストURL:', `${API_URL}/api/auth/user/register`);
-      console.log('リクエストボディ:', JSON.stringify({ ...requestBody, password: '***' }));
+      console.log('🚀 registerUser呼び出し...');
+      console.log('リクエストデータ:', JSON.stringify({ ...requestData, password: '***' }));
 
-      const response = await fetch(`${API_URL}/api/auth/user/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestBody)
-      });
-
-      console.log('📡 レスポンスステータス:', response.status);
-      console.log('📡 レスポンスOK:', response.ok);
-
-      const data = await response.json();
-      console.log('📦 レスポンスデータ:', JSON.stringify(data, null, 2));
-
-      if (!response.ok) {
-        throw new Error(data.error || '登録に失敗しました');
-      }
+      await registerUser(requestData);
       
       console.log('✅ 登録成功!');
-      
-      // 登録成功時、authStoreにユーザー情報を保存
-      await registerUser({
-        id: data.user.id,
-        email: data.user.email,
-        name: data.user.name,
-        gender: data.user.gender,
-        birthDate: data.user.birthDate,
-        university: data.user.university,
-        faculty: data.user.faculty,
-        grade: data.user.grade,
-        city: data.user.city,
-        isStudent: data.user.isStudent,
-      });
       
       Alert.alert('成功', '登録が完了しました!', [
         { text: 'OK', onPress: () => router.replace('/(user)/stores') }
@@ -149,17 +114,6 @@ export default function UserRegisterScreen() {
 
           {/* フォーム */}
           <View style={styles.form}>
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>お名前</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="山田太郎"
-                value={formData.name}
-                onChangeText={(text) => setFormData({ ...formData, name: text })}
-                autoComplete="name"
-              />
-            </View>
-
             <View style={styles.inputGroup}>
               <Text style={styles.label}>メールアドレス</Text>
               <TextInput
