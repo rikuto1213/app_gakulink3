@@ -1,5 +1,5 @@
 // app/(store)/create-coupon.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,8 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import apiClient from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
 
 type DiscountType = 'percentage' | 'fixed' | 'free_item';
 type TargetType = 'all' | 'partial';
@@ -21,6 +23,7 @@ type UsageLimitType = 'once' | 'daily' | 'unlimited';
 export default function CreateCouponScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
+  const { user } = useAuthStore();
   const isEditing = !!params.couponId;
 
   const [formData, setFormData] = useState({
@@ -38,6 +41,11 @@ export default function CreateCouponScreen() {
   const [loading, setLoading] = useState(false);
 
   const handleSave = async () => {
+    if (!user?.storeId) {
+      Alert.alert('エラー', '店舗情報が見つかりません');
+      return;
+    }
+
     if (!formData.title || !formData.discountValue) {
       Alert.alert('エラー', 'クーポン名と割引内容を入力してください');
       return;
@@ -45,19 +53,43 @@ export default function CreateCouponScreen() {
 
     setLoading(true);
     try {
-      // TODO: API呼び出し
-      // const response = await fetch(`${API_URL}/api/coupons`, {
-      //   method: isEditing ? 'PUT' : 'POST',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   body: JSON.stringify(formData)
-      // });
-      
-      Alert.alert(
-        '成功',
-        isEditing ? 'クーポンを更新しました' : 'クーポンを作成しました',
-        [{ text: 'OK', onPress: () => router.back() }]
-      );
+      const payload = {
+        title: formData.title,
+        description: '',
+        discountType: formData.discountType,
+        discountValue: formData.discountValue,
+        targetType: formData.targetType,
+        targetDetails: formData.targetDetails,
+        requiresStudentId: formData.requiresStudentId,
+        maxUsesPerUser: formData.usageLimit === 'once' ? 1 : formData.usageLimit === 'daily' ? 999 : -1,
+        expiresAt: formData.expiresAt || null,
+        isActive: formData.isActive,
+      };
+
+      let response;
+      if (isEditing) {
+        response = await apiClient.put(
+          `/api/admin/stores/${user.storeId}/coupons/${params.couponId}`,
+          payload
+        );
+      } else {
+        response = await apiClient.post(
+          `/api/admin/stores/${user.storeId}/coupons`,
+          payload
+        );
+      }
+
+      if (response.success) {
+        Alert.alert(
+          '成功',
+          isEditing ? 'クーポンを更新しました' : 'クーポンを作成しました',
+          [{ text: 'OK', onPress: () => router.back() }]
+        );
+      } else {
+        Alert.alert('エラー', response.error || '保存に失敗しました');
+      }
     } catch (error) {
+      console.error('Save error:', error);
       Alert.alert('エラー', '保存に失敗しました');
     } finally {
       setLoading(false);

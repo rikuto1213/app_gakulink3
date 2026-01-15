@@ -1,5 +1,5 @@
 // app/(store)/coupons.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,56 +8,12 @@ import {
   SafeAreaView,
   FlatList,
   Alert,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-
-// 仮のクーポンデータ
-const MOCK_COUPONS = [
-  {
-    id: '1',
-    title: 'ランチ10%OFF',
-    status: 'active',
-    discount: '10%OFF',
-    target: '全メニュー',
-    studentOnly: false,
-    usageLimit: '1人1回まで',
-    expiresAt: '2026-03-31',
-    usageCount: 45,
-  },
-  {
-    id: '2',
-    title: '学割ドリンク無料',
-    status: 'active',
-    discount: 'ドリンク無料',
-    target: 'ドリンク全種',
-    studentOnly: true,
-    usageLimit: '毎日OK',
-    expiresAt: '2026-12-31',
-    usageCount: 128,
-  },
-  {
-    id: '3',
-    title: '冬の特別クーポン',
-    status: 'expired',
-    discount: '20%OFF',
-    target: '全メニュー',
-    studentOnly: false,
-    usageLimit: '1人1回まで',
-    expiresAt: '2025-12-31',
-    usageCount: 89,
-  },
-  {
-    id: '4',
-    title: 'テイクアウト5%OFF',
-    status: 'inactive',
-    discount: '5%OFF',
-    target: 'テイクアウトのみ',
-    studentOnly: false,
-    usageLimit: '制限なし',
-    expiresAt: '2026-06-30',
-    usageCount: 12,
-  },
-];
+import apiClient from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
 
 type CouponStatus = 'active' | 'inactive' | 'expired';
 
@@ -89,9 +45,39 @@ const getStatusText = (status: CouponStatus) => {
 
 export default function StoreCouponsScreen() {
   const router = useRouter();
-  const [coupons, setCoupons] = useState(MOCK_COUPONS);
+  const { user } = useAuthStore();
+  const [coupons, setCoupons] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const handleToggleStatus = (id: string) => {
+  useEffect(() => {
+    fetchCoupons();
+  }, []);
+
+  const fetchCoupons = async () => {
+    if (!user?.storeId) return;
+    
+    try {
+      const response = await apiClient.get(`/api/admin/stores/${user.storeId}/coupons`);
+      if (response.success && response.data) {
+        setCoupons(Array.isArray(response.data) ? response.data : []);
+      }
+    } catch (error) {
+      console.error('Coupons fetch error:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchCoupons();
+    setRefreshing(false);
+  };
+
+  const handleToggleStatus = async (id: string, currentStatus: CouponStatus) => {
+    if (!user?.storeId) return;
+    
     Alert.alert(
       'クーポンの状態変更',
       'このクーポンの公開状態を変更しますか?',
@@ -99,13 +85,21 @@ export default function StoreCouponsScreen() {
         { text: 'キャンセル', style: 'cancel' },
         {
           text: '変更する',
-          onPress: () => {
-            setCoupons(coupons.map(c => {
-              if (c.id === id && c.status !== 'expired') {
-                return { ...c, status: c.status === 'active' ? 'inactive' : 'active' };
+          onPress: async () => {
+            try {
+              const response = await apiClient.put(
+                `/api/admin/stores/${user.storeId}/coupons/${id}/toggle`,
+                {}
+              );
+              if (response.success) {
+                Alert.alert('成功', response.data?.message || '状態を変更しました');
+                fetchCoupons();
+              } else {
+                Alert.alert('エラー', response.error || '変更に失敗しました');
               }
-              return c;
-            }));
+            } catch (error) {
+              Alert.alert('エラー', '状態変更に失敗しました');
+            }
           },
         },
       ]
@@ -119,7 +113,9 @@ export default function StoreCouponsScreen() {
     });
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
+    if (!user?.storeId) return;
+    
     Alert.alert(
       'クーポンの削除',
       'このクーポンを削除してもよろしいですか?',
@@ -128,16 +124,43 @@ export default function StoreCouponsScreen() {
         {
           text: '削除',
           style: 'destructive',
-          onPress: () => {
-            setCoupons(coupons.filter(c => c.id !== id));
-            Alert.alert('成功', 'クーポンを削除しました');
+          onPress: async () => {
+            try {
+              const response = await apiClient.delete(
+                `/api/admin/stores/${user.storeId}/coupons/${id}`
+              );
+              if (response.success) {
+                Alert.alert('成功', 'クーポンを削除しました');
+                fetchCoupons();
+              } else {
+                Alert.alert('エラー', response.error || '削除に失敗しました');
+              }
+            } catch (error) {
+              Alert.alert('エラー', 'クーポンの削除に失敗しました');
+            }
           },
         },
       ]
     );
   };
 
-  const renderCouponCard = ({ item }: { item: typeof MOCK_COUPONS[0] }) => (
+  const getDiscountDisplay = (item: any) => {
+    if (item.discountType === 'percentage') return `${item.discountValue}%OFF`;
+    if (item.discountType === 'fixed') return `${item.discountValue}円OFF`;
+    return item.discountValue;
+  };
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#10b981" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const renderCouponCard = ({ item }: { item: any }) => (
     <View style={styles.couponCard}>
       {/* ヘッダー */}
       <View style={styles.couponHeader}>
@@ -147,28 +170,33 @@ export default function StoreCouponsScreen() {
             <Text style={styles.statusText}>{getStatusText(item.status)}</Text>
           </View>
         </View>
-        <Text style={styles.couponDiscount}>{item.discount}</Text>
+        <Text style={styles.couponDiscount}>{getDiscountDisplay(item)}</Text>
       </View>
 
       {/* 情報 */}
       <View style={styles.couponInfo}>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>対象:</Text>
-          <Text style={styles.infoValue}>{item.target}</Text>
+          <Text style={styles.infoValue}>
+            {item.targetType === 'all' ? '全メニュー' : item.targetDetails || '一部メニュー'}
+          </Text>
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>利用条件:</Text>
           <Text style={styles.infoValue}>
-            {item.studentOnly ? '学生証必須 / ' : ''}{item.usageLimit}
+            {item.requiresStudentId ? '学生証必須 / ' : ''}
+            {item.maxUsesPerUser === 1 ? '1人1回まで' : item.maxUsesPerUser > 1 ? `最大${item.maxUsesPerUser}回` : '制限なし'}
           </Text>
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>有効期限:</Text>
-          <Text style={styles.infoValue}>{item.expiresAt}まで</Text>
+          <Text style={styles.infoValue}>
+            {item.expiresAt ? new Date(item.expiresAt).toLocaleDateString('ja-JP') : '無期限'}まで
+          </Text>
         </View>
         <View style={styles.infoRow}>
           <Text style={styles.infoLabel}>利用回数:</Text>
-          <Text style={styles.infoValue}>{item.usageCount}回</Text>
+          <Text style={styles.infoValue}>{item.usageCount || 0}回</Text>
         </View>
       </View>
 
@@ -187,7 +215,7 @@ export default function StoreCouponsScreen() {
               styles.toggleButton,
               item.status === 'active' ? styles.stopButton : styles.activateButton
             ]}
-            onPress={() => handleToggleStatus(item.id)}
+            onPress={() => handleToggleStatus(item.id, item.status)}
           >
             <Text style={styles.toggleButtonText}>
               {item.status === 'active' ? '⏸️ 停止' : '▶️ 有効化'}
@@ -219,6 +247,9 @@ export default function StoreCouponsScreen() {
         renderItem={renderCouponCard}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>📋</Text>
@@ -403,5 +434,10 @@ const styles = StyleSheet.create({
   emptySubtext: {
     fontSize: 14,
     color: '#64748b',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

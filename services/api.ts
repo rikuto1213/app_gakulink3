@@ -4,7 +4,9 @@ import * as SecureStore from 'expo-secure-store';
 import type { ApiResponse, ErrorResponse } from '@/types';
 
 // 環境変数からAPIのベースURLを取得
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://gakulink-backend.vercel.app';
+
+console.log('🌐 API Base URL:', API_BASE_URL);
 
 /**
  * APIクライアントクラス
@@ -21,6 +23,8 @@ class ApiClient {
         'Content-Type': 'application/json',
       },
     });
+
+    console.log('✅ API Client initialized with base URL:', API_BASE_URL);
 
     // リクエストインターセプター
     this.client.interceptors.request.use(
@@ -120,6 +124,19 @@ class ApiClient {
    * エラーハンドリング
    */
   private handleError(error: AxiosError): ErrorResponse {
+    console.error('🔴 API Error:', {
+      message: error.message,
+      config: {
+        url: error.config?.url,
+        method: error.config?.method,
+        baseURL: error.config?.baseURL,
+      },
+      response: error.response ? {
+        status: error.response.status,
+        data: error.response.data,
+      } : 'No response',
+    });
+
     if (error.response) {
       // サーバーからのエラーレスポンス
       const data = error.response.data as any;
@@ -130,9 +147,10 @@ class ApiClient {
       };
     } else if (error.request) {
       // リクエストは送信されたがレスポンスがない
+      console.error('🔴 Network Error - No response received:', error.request);
       return {
         error: 'Network Error',
-        message: 'ネットワークエラーが発生しました',
+        message: `ネットワークエラー: ${API_BASE_URL} に接続できません`,
         statusCode: 0,
       };
     } else {
@@ -150,12 +168,15 @@ class ApiClient {
    */
   async get<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
     try {
+      console.log(`🌐 GET Request: ${API_BASE_URL}${url}`);
       const response = await this.client.get<T>(url, config);
+      console.log(`✅ GET Success: ${url}`);
       return {
         success: true,
         data: response.data,
       };
     } catch (error) {
+      console.error(`❌ GET Failed: ${url}`, error);
       const errorResponse = this.handleError(error as AxiosError);
       return {
         success: false,
@@ -169,12 +190,15 @@ class ApiClient {
    */
   async post<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
     try {
+      console.log(`🌐 POST Request: ${API_BASE_URL}${url}`);
       const response = await this.client.post<T>(url, data, config);
+      console.log(`✅ POST Success: ${url}`);
       return {
         success: true,
         data: response.data,
       };
     } catch (error) {
+      console.error(`❌ POST Failed: ${url}`, error);
       const errorResponse = this.handleError(error as AxiosError);
       return {
         success: false,

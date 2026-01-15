@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   detailButtonText: { color: '#475569', fontSize: 14, fontWeight: 'bold' },
   legend: { position: 'absolute', bottom: 20, left: 20, backgroundColor: 'rgba(255, 255, 255, 0.95)', borderRadius: 12, padding: 12, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 4, elevation: 3 },
   legendItem: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
-  legendMarker: { backgroundColor: '#ffffff', borderRadius: 12, padding: 4, borderWidth: 2, borderColor: '#667eea', marginRight: 8 },
+  legendMarker: { backgroundColor: '#ffffff', borderRadius: 12, padding: 4, borderWidth: 2, borderColor: '#7087ed', marginRight: 8 },
   legendMarkerStudent: { borderColor: '#fbbf24', backgroundColor: '#fef3c7' },
   legendIcon: { fontSize: 12 },
   legendText: { fontSize: 12, color: '#475569', fontWeight: '600' },

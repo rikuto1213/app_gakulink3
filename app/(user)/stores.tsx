@@ -1,5 +1,5 @@
 // app/(user)/stores.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,96 +8,88 @@ import {
   StyleSheet,
   SafeAreaView,
   FlatList,
-  Image,
+  ActivityIndicator,
+  RefreshControl,
+  Alert,
 } from 'react-native';
-
-// 仮の店舗データ
-const MOCK_STORES = [
-  {
-    id: '1',
-    name: 'カフェ山田',
-    category: 'カフェ',
-    address: '渋谷区神南1-2-3',
-    distance: '0.3km',
-    rating: 4.5,
-    reviewCount: 128,
-    hasStudentDiscount: true,
-    activeCoupons: 3,
-    image: '☕',
-  },
-  {
-    id: '2',
-    name: 'ラーメン太郎',
-    category: 'ラーメン',
-    address: '渋谷区道玄坂2-3-4',
-    distance: '0.5km',
-    rating: 4.8,
-    reviewCount: 256,
-    hasStudentDiscount: true,
-    activeCoupons: 2,
-    image: '🍜',
-  },
-  {
-    id: '3',
-    name: 'ピザハウス',
-    category: 'イタリアン',
-    address: '渋谷区宇田川町5-6-7',
-    distance: '0.8km',
-    rating: 4.3,
-    reviewCount: 89,
-    hasStudentDiscount: false,
-    activeCoupons: 1,
-    image: '🍕',
-  },
-  {
-    id: '4',
-    name: 'ハンバーガーキング',
-    category: 'ファストフード',
-    address: '渋谷区桜丘町8-9-10',
-    distance: '1.2km',
-    rating: 4.6,
-    reviewCount: 342,
-    hasStudentDiscount: true,
-    activeCoupons: 5,
-    image: '🍔',
-  },
-  {
-    id: '5',
-    name: '寿司処 海鮮',
-    category: '和食',
-    address: '渋谷区円山町11-12-13',
-    distance: '1.5km',
-    rating: 4.7,
-    reviewCount: 176,
-    hasStudentDiscount: false,
-    activeCoupons: 2,
-    image: '🍣',
-  },
-];
+import { useStoreStore } from '@/store/storeStore';
+import { useFavoriteStore } from '@/store/favoriteStore';
+import { useAuthStore } from '@/store/authStore';
 
 const CATEGORIES = ['すべて', 'カフェ', 'ラーメン', 'イタリアン', 'ファストフード', '和食'];
 
 export default function StoresScreen() {
+  const { stores, isLoading, fetchS, isFavorite, fetchFavoritestores } = useStoreStore();
+  const { favorites, toggleFavorite } = useFavoriteStore();
+  const { user } = useAuthStore();
+  
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('すべて');
   const [showStudentOnly, setShowStudentOnly] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const filteredStores = MOCK_STORES.filter((store) => {
-    const matchesSearch = store.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         store.category.toLowerCase().includes(searchQuery.toLowerCase());
+  useEffect(() => {
+    loadStores();
+    loadFavorites();
+  }, []);
+
+  const loadStores = async () => {
+    await fetchStores();
+  };
+
+  const loadFavorites = async () => {
+    if (user?.id) {
+      await fetchFavorites(user.id);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadStores();
+    await loadFavorites();
+    setRefreshing(false);
+  };
+
+  const handleToggleFavorite = async (storeId: string, storeName: string) => {
+    if (!user?.id) {
+      Alert.alert('ログインが必要です', 'お気に入りに追加するにはログインしてください');
+      return;
+    }
+    
+    try {
+      const wasFavorite = isFavorite(storeId);
+      await toggleFavorite(user.id, storeId);
+      
+      // 成功のフィードバック
+      Alert.alert(
+        wasFavorite ? 'お気に入りから削除しました' : 'お気に入りに追加しました',
+        wasFavorite ? `「${storeName}」をお気に入りから削除しました` : `「${storeName}」をお気に入りに追加しました`,
+        [{ text: 'OK' }],
+        { cancelable: true }
+      );
+    } catch (error) {
+      Alert.alert('エラー', 'お気に入りの更新に失敗しました');
+    }
+  };
+
+  const filteredStores = stores.filter((store) => {
+    const matchesSearch = searchQuery
+      ? store.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        store.category.toLowerCase().includes(searchQuery.toLowerCase())
+      : true;
     const matchesCategory = selectedCategory === 'すべて' || store.category === selectedCategory;
     const matchesStudent = !showStudentOnly || store.hasStudentDiscount;
     
     return matchesSearch && matchesCategory && matchesStudent;
   });
 
-  const renderStoreCard = ({ item }: { item: typeof MOCK_STORES[0] }) => (
+  const renderStoreCard = ({ item }: { item: any }) => (
     <TouchableOpacity style={styles.storeCard}>
       {/* 店舗画像・アイコン */}
       <View style={styles.storeImageContainer}>
-        <Text style={styles.storeImage}>{item.image}</Text>
+        <Text style={styles.storeImage}>{item.image || '🏪'}</Text>
         {item.hasStudentDiscount && (
-          <View style={styles.studentBadge}>
+          <View style={styles.studentBadge}>, item.name
             <Text style={styles.studentBadgeText}>🎓</Text>
           </View>
         )}
@@ -107,32 +99,45 @@ export default function StoresScreen() {
       <View style={styles.storeInfo}>
         <View style={styles.storeHeader}>
           <Text style={styles.storeName}>{item.name}</Text>
-          <TouchableOpacity style={styles.favoriteButton}>
-            <Text style={styles.favoriteIcon}>♡</Text>
+          <TouchableOpacity 
+            style={styles.favoriteButton}
+            onPress={() => handleToggleFavorite(item.id)}
+          >
+            <Text style={styles.favoriteIcon}>
+              {isFavorite(item.id) ? '❤️' : '♡'}
+            </Text>
           </TouchableOpacity>
         </View>
 
         <Text style={styles.storeCategory}>{item.category}</Text>
         
         <View style={styles.storeDetails}>
-          <View style={styles.ratingContainer}>
-            <Text style={styles.ratingStar}>⭐</Text>
-            <Text style={styles.ratingText}>{item.rating}</Text>
-            <Text style={styles.reviewCount}>({item.reviewCount})</Text>
-          </View>
-          <Text style={styles.distance}>📍 {item.distance}</Text>
+          {item.rating && (
+            <View style={styles.ratingContainer}>
+              <Text style={styles.ratingStar}>⭐</Text>
+              <Text style={styles.ratingText}>{item.rating.toFixed(1)}</Text>
+              {item.reviewCount && (
+                <Text style={styles.reviewCount}>({item.reviewCount})</Text>
+              )}
+            </View>
+          )}
+          {item.distance !== undefined && (
+            <Text style={styles.distance}>📍 {item.distance.toFixed(1)}km</Text>
+          )}
         </View>
 
-        <Text style={styles.address}>{item.address}</Text>
+        <Text style={styles.address}>{item.location}</Text>
 
         {/* クーポン情報 */}
-        <View style={styles.couponInfo}>
-          <View style={styles.couponBadge}>
-            <Text style={styles.couponBadgeText}>
-              🎫 {item.activeCoupons}件のクーポン
-            </Text>
+        {item.activeCoupons !== undefined && item.activeCoupons > 0 && (
+          <View style={styles.couponInfo}>
+            <View style={styles.couponBadge}>
+              <Text style={styles.couponBadgeText}>
+                🎫 {item.activeCoupons}件のクーポン
+              </Text>
+            </View>
           </View>
-        </View>
+        )}
       </View>
     </TouchableOpacity>
   );
@@ -207,19 +212,33 @@ export default function StoresScreen() {
       </View>
 
       {/* 店舗リスト */}
-      <FlatList
-        data={filteredStores}
-        renderItem={renderStoreCard}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyIcon}>🔍</Text>
-            <Text style={styles.emptyText}>店舗が見つかりませんでした</Text>
-            <Text style={styles.emptySubtext}>検索条件を変更してみてください</Text>
-          </View>
-        }
-      />
+      {isLoading && stores.length === 0 ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#667eea" />
+          <Text style={styles.loadingText}>読み込み中...</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={filteredStores}
+          renderItem={renderStoreCard}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={['#667eea']}
+            />
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyIcon}>🔍</Text>
+              <Text style={styles.emptyText}>店舗が見つかりませんでした</Text>
+              <Text style={styles.emptySubtext}>検索条件を変更してみてください</Text>
+            </View>
+          }
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -458,6 +477,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 60,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#64748b',
   },
   emptyIcon: {
     fontSize: 64,

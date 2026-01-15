@@ -10,7 +10,7 @@ export const favoriteService = {
    * お気に入り一覧取得
    */
   async getFavorites(userId: string): Promise<StoreWithDistance[]> {
-    const response = await apiClient.get<StoreWithDistance[]>(`/api/users/${userId}/favorites`);
+    const response = await apiClient.get<StoreWithDistance[]>(`/api/favorites?userId=${userId}`);
     
     if (response.success && response.data) {
       return response.data;
@@ -39,9 +39,7 @@ export const favoriteService = {
    * お気に入り削除
    */
   async removeFavorite(userId: string, storeId: string): Promise<void> {
-    const response = await apiClient.delete(`/api/favorites`, {
-      data: { userId, storeId },
-    });
+    const response = await apiClient.delete(`/api/favorites?userId=${userId}&storeId=${storeId}`);
     
     if (!response.success) {
       throw new Error(response.error || 'お気に入りの削除に失敗しました');

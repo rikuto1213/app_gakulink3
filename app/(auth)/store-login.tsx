@@ -12,6 +12,9 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import Constants from 'expo-constants';
+
+const API_URL = Constants.expoConfig?.extra?.apiUrl || process.env.EXPO_PUBLIC_API_URL || 'https://gakulink-backend.vercel.app';
 
 export default function StoreLoginScreen() {
   const router = useRouter();
@@ -27,17 +30,21 @@ export default function StoreLoginScreen() {
 
     setLoading(true);
     try {
-      // TODO: API呼び出し
-      // const response = await fetch(`${API_URL}/api/auth/store/login`, {
-      //   method: 'POST',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   body: JSON.stringify({ email, password })
-      // });
+      const response = await fetch(`${API_URL}/api/auth/store/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'ログインに失敗しました');
+      }
       
-      // 仮の成功処理
-      setTimeout(() => {
-        router.replace('/(store)/coupons');
-      }, 1000);
+      Alert.alert('成功', 'ログインしました!', [
+        { text: 'OK', onPress: () => router.replace('/(store)/coupons') }
+      ]);
     } catch (error) {
       Alert.alert('エラー', 'ログインに失敗しました');
     } finally {

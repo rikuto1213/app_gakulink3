@@ -13,12 +13,9 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import Constants from 'expo-constants';
 
-const API_URL = Platform.select({
-  ios: 'http://localhost:3000',
-  android: 'http://10.0.2.2:3000',
-  // 実機の場合: 'http://192.168.x.x:3000' (PCのIPアドレス)
-});
+const API_URL = Constants.expoConfig?.extra?.apiUrl || process.env.EXPO_PUBLIC_API_URL || 'https://gakulink-backend.vercel.app';
 
 export default function StoreRegisterScreen() {
   const router = useRouter();

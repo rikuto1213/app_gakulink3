@@ -1,5 +1,5 @@
 // app/(store)/dashboard.tsx
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,33 +7,73 @@ import {
   StyleSheet,
   SafeAreaView,
   ScrollView,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-
-// 仮の統計データ
-const STATS = {
-  totalCoupons: 8,
-  activeCoupons: 5,
-  totalUsage: 342,
-  thisMonthUsage: 89,
-  favoriteCount: 156,
-  viewCount: 1247,
-};
-
-const RECENT_USAGE = [
-  { id: '1', couponTitle: 'ランチ10%OFF', date: '2026-01-12 14:32', user: '学生A' },
-  { id: '2', couponTitle: '学割ドリンク無料', date: '2026-01-12 13:15', user: '学生B' },
-  { id: '3', couponTitle: 'ランチ10%OFF', date: '2026-01-12 12:45', user: '学生C' },
-  { id: '4', couponTitle: 'テイクアウト5%OFF', date: '2026-01-11 18:20', user: '学生D' },
-  { id: '5', couponTitle: '学割ドリンク無料', date: '2026-01-11 15:30', user: '学生E' },
-];
+import apiClient from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
 
 export default function StoreDashboardScreen() {
   const router = useRouter();
+  const { user } = useAuthStore();
+  const [stats, setStats] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    fetchStats();
+  }, []);
+
+  const fetchStats = async () => {
+    if (!user?.storeId) return;
+    
+    try {
+      const response = await apiClient.get(`/api/admin/stores/${user.storeId}/stats`);
+      if (response.success && response.data) {
+        setStats(response.data);
+      }
+    } catch (error) {
+      console.error('Stats fetch error:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchStats();
+    setRefreshing(false);
+  };
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#10b981" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!stats) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorText}>データの取得に失敗しました</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView 
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         {/* ヘッダー */}
         <View style={styles.header}>
           <Text style={styles.headerTitle}>📊 ダッシュボード</Text>
@@ -44,28 +84,28 @@ export default function StoreDashboardScreen() {
         <View style={styles.statsGrid}>
           <View style={[styles.statCard, styles.statCardPrimary]}>
             <Text style={styles.statIcon}>🎫</Text>
-            <Text style={styles.statValue}>{STATS.activeCoupons}</Text>
+            <Text style={styles.statValue}>{stats.activeCoupons}</Text>
             <Text style={styles.statLabel}>有効クーポン</Text>
-            <Text style={styles.statSubtext}>全{STATS.totalCoupons}件中</Text>
+            <Text style={styles.statSubtext}>全{stats.totalCoupons}件中</Text>
           </View>
 
           <View style={[styles.statCard, styles.statCardSuccess]}>
             <Text style={styles.statIcon}>✅</Text>
-            <Text style={styles.statValue}>{STATS.thisMonthUsage}</Text>
+            <Text style={styles.statValue}>{stats.thisMonthUsage}</Text>
             <Text style={styles.statLabel}>今月の利用</Text>
-            <Text style={styles.statSubtext}>累計{STATS.totalUsage}回</Text>
+            <Text style={styles.statSubtext}>累計{stats.totalUsage}回</Text>
           </View>
 
           <View style={[styles.statCard, styles.statCardWarning]}>
             <Text style={styles.statIcon}>❤️</Text>
-            <Text style={styles.statValue}>{STATS.favoriteCount}</Text>
+            <Text style={styles.statValue}>{stats.favoriteCount}</Text>
             <Text style={styles.statLabel}>お気に入り</Text>
             <Text style={styles.statSubtext}>登録ユーザー</Text>
           </View>
 
           <View style={[styles.statCard, styles.statCardInfo]}>
             <Text style={styles.statIcon}>👀</Text>
-            <Text style={styles.statValue}>{STATS.viewCount}</Text>
+            <Text style={styles.statValue}>{stats.viewCount}</Text>
             <Text style={styles.statLabel}>今月の閲覧</Text>
             <Text style={styles.statSubtext}>店舗ページ</Text>
           </View>
@@ -113,20 +153,28 @@ export default function StoreDashboardScreen() {
           </View>
 
           <View style={styles.usageList}>
-            {RECENT_USAGE.map((usage) => (
-              <View key={usage.id} style={styles.usageItem}>
-                <View style={styles.usageIcon}>
-                  <Text style={styles.usageIconText}>✓</Text>
+            {stats.recentUsage && stats.recentUsage.length > 0 ? (
+              stats.recentUsage.map((usage: any) => (
+                <View key={usage.id} style={styles.usageItem}>
+                  <View style={styles.usageIcon}>
+                    <Text style={styles.usageIconText}>✓</Text>
+                  </View>
+                  <View style={styles.usageInfo}>
+                    <Text style={styles.usageTitle}>{usage.couponTitle}</Text>
+                    <Text style={styles.usageDate}>
+                      {new Date(usage.date).toLocaleString('ja-JP')}
+                    </Text>
+                  </View>
+                  <View style={styles.usageBadge}>
+                    <Text style={styles.usageBadgeText}>{usage.user}</Text>
+                  </View>
                 </View>
-                <View style={styles.usageInfo}>
-                  <Text style={styles.usageTitle}>{usage.couponTitle}</Text>
-                  <Text style={styles.usageDate}>{usage.date}</Text>
-                </View>
-                <View style={styles.usageBadge}>
-                  <Text style={styles.usageBadgeText}>{usage.user}</Text>
-                </View>
+              ))
+            ) : (
+              <View style={styles.emptyUsage}>
+                <Text style={styles.emptyText}>利用履歴がありません</Text>
               </View>
-            ))}
+            )}
           </View>
         </View>
 
@@ -135,29 +183,21 @@ export default function StoreDashboardScreen() {
           <Text style={styles.sectionTitle}>🏆 人気クーポンランキング</Text>
           
           <View style={styles.rankingCard}>
-            <View style={styles.rankingItem}>
-              <Text style={styles.rankingNumber}>1</Text>
-              <View style={styles.rankingInfo}>
-                <Text style={styles.rankingTitle}>学割ドリンク無料</Text>
-                <Text style={styles.rankingCount}>128回利用</Text>
+            {stats.ranking && stats.ranking.length > 0 ? (
+              stats.ranking.slice(0, 3).map((item: any, index: number) => (
+                <View key={item.id} style={styles.rankingItem}>
+                  <Text style={styles.rankingNumber}>{index + 1}</Text>
+                  <View style={styles.rankingInfo}>
+                    <Text style={styles.rankingTitle}>{item.title}</Text>
+                    <Text style={styles.rankingCount}>{item.totalUsage}回利用</Text>
+                  </View>
+                </View>
+              ))
+            ) : (
+              <View style={styles.emptyRanking}>
+                <Text style={styles.emptyText}>ランキングデータがありません</Text>
               </View>
-            </View>
-
-            <View style={styles.rankingItem}>
-              <Text style={styles.rankingNumber}>2</Text>
-              <View style={styles.rankingInfo}>
-                <Text style={styles.rankingTitle}>ランチ10%OFF</Text>
-                <Text style={styles.rankingCount}>89回利用</Text>
-              </View>
-            </View>
-
-            <View style={styles.rankingItem}>
-              <Text style={styles.rankingNumber}>3</Text>
-              <View style={styles.rankingInfo}>
-                <Text style={styles.rankingTitle}>テイクアウト5%OFF</Text>
-                <Text style={styles.rankingCount}>67回利用</Text>
-              </View>
-            </View>
+            )}
           </View>
         </View>
 
@@ -400,5 +440,31 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#1e3a8a',
     lineHeight: 18,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  errorText: {
+    fontSize: 16,
+    color: '#64748b',
+  },
+  emptyUsage: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#64748b',
+  },
+  emptyRanking: {
+    padding: 20,
+    alignItems: 'center',
   },
 });

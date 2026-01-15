@@ -31,16 +31,18 @@ export default function StudentScreen() {
   const fetchCoupons = async () => {
     try {
       setError(null);
-      const response = await apiClient.get<any[]>('/api/coupons/student');
+      const response = await apiClient.get<any[]>('/api/coupons');
       
       if (response.success && response.data) {
-        setCoupons(response.data);
+        setCoupons(Array.isArray(response.data) ? response.data : []);
       } else {
         setError(response.error || '取得に失敗しました');
+        setCoupons([]);
       }
     } catch (error: any) {
       console.error('Fetch coupons error:', error);
       setError('クーポンの取得に失敗しました');
+      setCoupons([]);
     } finally {
       setIsLoading(false);
     }
@@ -54,7 +56,7 @@ export default function StudentScreen() {
   };
 
   // フィルタリング
-  const filteredCoupons = coupons.filter((coupon) => {
+  const filteredCoupons = (coupons || []).filter((coupon) => {
     if (selectedFilter === '未使用') return !coupon.isUsed;
     if (selectedFilter === '使用済み') return coupon.isUsed;
     return true;
