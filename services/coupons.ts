@@ -25,12 +25,13 @@ export const couponService = {
     if (filter?.storeId) params.append('storeId', filter.storeId);
     if (filter?.isValid !== undefined) params.append('isValid', filter.isValid.toString());
 
-    const response = await apiClient.get<CouponWithStore[]>(
-      `/api/coupons?${params.toString()}`
-    );
-    
+    const response = await apiClient.get<any>(`/api/coupons?${params.toString()}`);
+
     if (response.success && response.data) {
-      return response.data;
+      // API は { success: true, coupons: [...] } を返す
+      if (Array.isArray(response.data)) return response.data as CouponWithStore[];
+      if (Array.isArray(response.data?.coupons)) return response.data.coupons as CouponWithStore[];
+      return [];
     }
     
     throw new Error(response.error || 'クーポン一覧の取得に失敗しました');
@@ -90,13 +91,22 @@ export const couponService = {
    * クーポン使用
    */
   async useCoupon(data: CouponUseRequest): Promise<CouponUseResponse> {
-    const response = await apiClient.post<CouponUseResponse>('/api/coupons/use', data);
-    
+    const response = await apiClient.post<any>(`/api/coupons/${data.couponId}/use`, {
+      userId: data.userId,
+    });
+
     if (response.success && response.data) {
-      return response.data;
+      // { success: true, message, usage } を返す
+      if (typeof response.data?.success === 'boolean') {
+        return {
+          success: response.data.success,
+          message: response.data.message || 'クーポンを使用しました',
+          usedAt: response.data?.usage?.usedAt ? new Date(response.data.usage.usedAt) : new Date(),
+        };
+      }
     }
-    
-    throw new Error(response.error || 'クーポンの使用に失敗しました');
+
+    throw new Error(response.error || response.data?.error || 'クーポンの使用に失敗しました');
   },
 
   /**

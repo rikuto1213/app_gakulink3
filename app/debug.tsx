@@ -9,6 +9,12 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
+import {
+  HEADER_MIN_HEIGHT,
+  HEADER_PADDING_BOTTOM,
+  HEADER_PADDING_HORIZONTAL,
+  HEADER_PADDING_TOP,
+} from '@/constants/layout';
 import * as SecureStore from 'expo-secure-store';
 import { useAuthStore } from '@/store/authStore';
 import { useStoreStore } from '@/store/storeStore';
@@ -226,8 +232,10 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#1e293b',
-    padding: 20,
-    paddingTop: 60,
+    minHeight: HEADER_MIN_HEIGHT,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingTop: HEADER_PADDING_TOP,
+    paddingBottom: HEADER_PADDING_BOTTOM,
   },
   headerTitle: {
     fontSize: 24,

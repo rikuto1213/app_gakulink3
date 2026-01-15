@@ -15,6 +15,12 @@ import { useRouter } from 'expo-router';
 import { useFavoriteStore } from '@/store/favoriteStore';
 import { useAuthStore } from '@/store/authStore';
 import type { StoreWithDistance } from '@/types';
+import {
+  HEADER_MIN_HEIGHT,
+  HEADER_PADDING_BOTTOM,
+  HEADER_PADDING_HORIZONTAL,
+  HEADER_PADDING_TOP,
+} from '@/constants/layout';
 
 export default function FavoritesScreen() {
   const router = useRouter();
@@ -236,7 +242,10 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#ffffff',
-    padding: 20,
+    minHeight: HEADER_MIN_HEIGHT,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingTop: HEADER_PADDING_TOP,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
   },

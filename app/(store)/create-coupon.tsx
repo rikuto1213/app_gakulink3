@@ -23,7 +23,7 @@ type UsageLimitType = 'once' | 'daily' | 'unlimited';
 export default function CreateCouponScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const { user } = useAuthStore();
+  const { storeUser } = useAuthStore();
   const isEditing = !!params.couponId;
 
   const [formData, setFormData] = useState({
@@ -41,7 +41,7 @@ export default function CreateCouponScreen() {
   const [loading, setLoading] = useState(false);
 
   const handleSave = async () => {
-    if (!user?.storeId) {
+    if (!storeUser?.storeId) {
       Alert.alert('エラー', '店舗情報が見つかりません');
       return;
     }
@@ -69,12 +69,12 @@ export default function CreateCouponScreen() {
       let response;
       if (isEditing) {
         response = await apiClient.put(
-          `/api/admin/stores/${user.storeId}/coupons/${params.couponId}`,
+          `/api/admin/stores/${storeUser.storeId}/coupons/${params.couponId}`,
           payload
         );
       } else {
         response = await apiClient.post(
-          `/api/admin/stores/${user.storeId}/coupons`,
+          `/api/admin/stores/${storeUser.storeId}/coupons`,
           payload
         );
       }
@@ -83,7 +83,16 @@ export default function CreateCouponScreen() {
         Alert.alert(
           '成功',
           isEditing ? 'クーポンを更新しました' : 'クーポンを作成しました',
-          [{ text: 'OK', onPress: () => router.back() }]
+          [
+            {
+              text: 'OK',
+              onPress: () =>
+                router.replace({
+                  pathname: '/(store)/coupons',
+                  params: { refreshedAt: Date.now().toString() },
+                }),
+            },
+          ]
         );
       } else {
         Alert.alert('エラー', response.error || '保存に失敗しました');
@@ -102,7 +111,10 @@ export default function CreateCouponScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}
       >
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
           {/* ヘッダー */}
           <View style={styles.header}>
             <TouchableOpacity

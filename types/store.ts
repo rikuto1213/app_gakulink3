@@ -46,12 +46,17 @@ export interface StoreUser {
 export interface StoreRegisterRequest {
   email: string;
   password: string;
-  name: string;
+  storeName: string;
+  // 店舗アカウントの担当者名など（任意）。未指定の場合はサーバ側で null になる想定
+  name?: string;
   category: string;
   location: string;
   lat?: number;
   lng?: number;
   discount?: string;
+  couponStartTime?: string;
+  couponEndTime?: string;
+  image?: string;
 }
 
 /**

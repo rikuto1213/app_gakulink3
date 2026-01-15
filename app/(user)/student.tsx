@@ -12,15 +12,58 @@ import {
   RefreshControl,
 } from 'react-native';
 import apiClient from '@/services/api';
+import { useAuthStore } from '@/store/authStore';
+import { getCouponAvailability } from '@/utils/couponAvailability';
+import {
+  HEADER_MIN_HEIGHT,
+  HEADER_PADDING_BOTTOM,
+  HEADER_PADDING_HORIZONTAL,
+  HEADER_PADDING_TOP,
+} from '@/constants/layout';
 
 const FILTER_OPTIONS = ['すべて', '未使用', '使用済み'];
 
+type CouponUsedByUser = {
+  id: number;
+  status: string;
+  usedCount: number;
+  usedAt?: string | Date | null;
+};
+
+type CouponListItem = {
+  id: number;
+  title: string;
+  description?: string | null;
+  validUntil?: string | Date | null;
+  maxUsesPerUser: number;
+  weeklyRules?: Array<{ weekday: string; startTime?: string | null; endTime?: string | null }>;
+  store?: {
+    id: string;
+    name: string;
+    category: string;
+    location: string;
+    couponStartTime?: string | null;
+    couponEndTime?: string | null;
+    couponWeeklyRules?: Array<{ weekday: string; startTime?: string | null; endTime?: string | null }>;
+    couponSpecialDates?: Array<{ date: string | Date; startTime?: string | null; endTime?: string | null }>;
+  };
+  usedByUsers?: CouponUsedByUser[];
+};
+
+type CouponsApiResponse = {
+  success: boolean;
+  coupons: CouponListItem[];
+  error?: string;
+};
+
 export default function StudentScreen() {
   const [selectedFilter, setSelectedFilter] = useState('すべて');
-  const [coupons, setCoupons] = useState<any[]>([]);
+  const [coupons, setCoupons] = useState<CouponListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const { user } = useAuthStore();
 
   // 初回読み込み
   useEffect(() => {
@@ -31,14 +74,32 @@ export default function StudentScreen() {
   const fetchCoupons = async () => {
     try {
       setError(null);
-      const response = await apiClient.get<any[]>('/api/coupons');
-      
-      if (response.success && response.data) {
-        setCoupons(Array.isArray(response.data) ? response.data : []);
-      } else {
+
+      const qs = new URLSearchParams();
+      qs.append('isValid', 'true');
+      qs.append('includeStore', 'true');
+      qs.append('includeTimeConfig', 'true');
+      if (user?.id) {
+        qs.append('includeUsage', 'true');
+        qs.append('userId', user.id);
+      }
+
+      const response = await apiClient.get<CouponsApiResponse>(`/api/coupons?${qs.toString()}`);
+
+      if (!response.success) {
         setError(response.error || '取得に失敗しました');
         setCoupons([]);
+        return;
       }
+
+      const body: any = response.data;
+      const list: CouponListItem[] = Array.isArray(body)
+        ? body
+        : Array.isArray(body?.coupons)
+          ? body.coupons
+          : [];
+
+      setCoupons(list);
     } catch (error: any) {
       console.error('Fetch coupons error:', error);
       setError('クーポンの取得に失敗しました');
@@ -57,27 +118,59 @@ export default function StudentScreen() {
 
   // フィルタリング
   const filteredCoupons = (coupons || []).filter((coupon) => {
-    if (selectedFilter === '未使用') return !coupon.isUsed;
-    if (selectedFilter === '使用済み') return coupon.isUsed;
+    const isUsed = Array.isArray(coupon.usedByUsers) && coupon.usedByUsers.length > 0;
+    if (selectedFilter === '未使用') return !isUsed;
+    if (selectedFilter === '使用済み') return isUsed;
     return true;
   });
 
   // クーポン使用
-  const handleUseCoupon = (couponId: number, couponTitle: string) => {
+  const handleUseCoupon = (coupon: CouponListItem) => {
+    if (!user?.id) {
+      Alert.alert('ログインが必要です', 'クーポンを利用するにはログインしてください');
+      return;
+    }
+
+    const availability = getCouponAvailability({
+      couponWeeklyRules: (coupon.weeklyRules as any) ?? [],
+      storeWeeklyRules: (coupon.store?.couponWeeklyRules as any) ?? [],
+      storeSpecialDates: (coupon.store?.couponSpecialDates as any) ?? [],
+      storeDefaultStartTime: coupon.store?.couponStartTime ?? null,
+      storeDefaultEndTime: coupon.store?.couponEndTime ?? null,
+    });
+
+    if (!availability.isAvailable) {
+      Alert.alert('利用できません', availability.message || '現在は利用できません');
+      return;
+    }
+
     Alert.alert(
       'クーポンを使用',
-      `「${couponTitle}」を使用しますか?\n\n店舗で学生証を提示してください。`,
+      `「${coupon.title}」を使用しますか?\n\n店舗で学生証を提示してください。`,
       [
         { text: 'キャンセル', style: 'cancel' },
         {
           text: '使用する',
           onPress: async () => {
             try {
-              // TODO: クーポン使用API呼び出し
-              Alert.alert('成功', 'クーポンを使用しました!');
-              fetchCoupons(); // 再読み込み
-            } catch (error) {
-              Alert.alert('エラー', 'クーポンの使用に失敗しました');
+              const res = await apiClient.post<any>(`/api/coupons/${coupon.id}/use`, {
+                userId: user.id,
+              });
+
+              if (!res.success) {
+                Alert.alert('エラー', res.error || 'クーポンの使用に失敗しました');
+                return;
+              }
+
+              if (res.data?.success) {
+                Alert.alert('成功', res.data?.message || 'クーポンを使用しました!');
+                fetchCoupons();
+                return;
+              }
+
+              Alert.alert('エラー', res.data?.error || 'クーポンの使用に失敗しました');
+            } catch (error: any) {
+              Alert.alert('エラー', error?.message || 'クーポンの使用に失敗しました');
             }
           },
         },
@@ -85,9 +178,19 @@ export default function StudentScreen() {
     );
   };
 
-  const renderCouponCard = ({ item }: { item: any }) => (
-    <View style={[styles.couponCard, item.isUsed && styles.couponCardUsed]}>
-      {item.isUsed && (
+  const renderCouponCard = ({ item }: { item: CouponListItem }) => {
+    const isUsed = Array.isArray(item.usedByUsers) && item.usedByUsers.length > 0;
+    const availability = getCouponAvailability({
+      couponWeeklyRules: (item.weeklyRules as any) ?? [],
+      storeWeeklyRules: (item.store?.couponWeeklyRules as any) ?? [],
+      storeSpecialDates: (item.store?.couponSpecialDates as any) ?? [],
+      storeDefaultStartTime: item.store?.couponStartTime ?? null,
+      storeDefaultEndTime: item.store?.couponEndTime ?? null,
+    });
+
+    return (
+    <View style={[styles.couponCard, isUsed && styles.couponCardUsed]}>
+      {isUsed && (
         <View style={styles.usedBadge}>
           <Text style={styles.usedBadgeText}>使用済み</Text>
         </View>
@@ -96,26 +199,19 @@ export default function StudentScreen() {
       {/* 店舗情報 */}
       <View style={styles.storeInfo}>
         <View style={styles.storeHeader}>
-          <Text style={styles.storeName}>{item.storeName}</Text>
-          {item.storeDistance && (
-            <Text style={styles.distance}>📍 {item.storeDistance.toFixed(1)}km</Text>
-          )}
+          <Text style={styles.storeName}>{item.store?.name || '店舗'}</Text>
         </View>
-        <Text style={styles.storeCategory}>{item.storeCategory}</Text>
+        <Text style={styles.storeCategory}>{item.store?.category || ''}</Text>
       </View>
 
       {/* クーポン情報 */}
       <View style={styles.couponContent}>
         <View style={styles.discountBadge}>
           <Text style={styles.studentIcon}>🎓</Text>
-          <Text style={styles.discountText}>{item.discount}</Text>
+          <Text style={styles.discountText}>{item.title}</Text>
         </View>
 
-        <Text style={styles.couponTitle}>{item.title}</Text>
-        
-        {item.description && (
-          <Text style={styles.couponDescription}>{item.description}</Text>
-        )}
+        {!!item.description && <Text style={styles.couponDescription}>{item.description}</Text>}
 
         {/* 利用条件 */}
         <View style={styles.conditions}>
@@ -129,16 +225,27 @@ export default function StudentScreen() {
           )}
           <View style={styles.conditionItem}>
             <Text style={styles.conditionIcon}>🔁</Text>
-            <Text style={styles.conditionText}>{item.usageLimit}</Text>
+            <Text style={styles.conditionText}>1人{item.maxUsesPerUser}回まで</Text>
           </View>
+
+          {!availability.isAvailable && (
+            <View style={styles.conditionItem}>
+              <Text style={styles.conditionIcon}>⏰</Text>
+              <Text style={styles.conditionText}>{availability.message || '利用可能時間外'}</Text>
+            </View>
+          )}
         </View>
       </View>
 
       {/* アクションボタン */}
-      {!item.isUsed ? (
+      {!isUsed ? (
         <TouchableOpacity
-          style={styles.useButton}
-          onPress={() => handleUseCoupon(item.id, item.title)}
+          style={[
+            styles.useButton,
+            availability.isAvailable ? null : styles.useButtonDisabled,
+          ]}
+          onPress={() => handleUseCoupon(item)}
+          disabled={!availability.isAvailable}
         >
           <Text style={styles.useButtonText}>🎫 このクーポンを使う</Text>
         </TouchableOpacity>
@@ -149,6 +256,7 @@ export default function StudentScreen() {
       )}
     </View>
   );
+  };
 
   // エラー表示
   if (error && !isLoading) {
@@ -251,7 +359,10 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#fef3c7',
-    padding: 20,
+    minHeight: HEADER_MIN_HEIGHT,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingTop: HEADER_PADDING_TOP,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     borderBottomWidth: 1,
     borderBottomColor: '#fcd34d',
   },
@@ -485,6 +596,9 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  useButtonDisabled: {
+    backgroundColor: '#94a3b8',
   },
   usedButton: {
     backgroundColor: '#f1f5f9',

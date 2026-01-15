@@ -81,6 +81,7 @@ export interface CouponUpdateRequest {
 export interface CouponSearchFilter {
   storeId?: string;
   isActive?: boolean;
+  isValid?: boolean;
   query?: string;
 }
 
@@ -93,6 +94,10 @@ export interface CouponWithStore extends Coupon {
     name: string;
     category: string;
     location: string;
+    couponStartTime?: string | null;
+    couponEndTime?: string | null;
+    couponWeeklyRules?: CouponWeeklyRule[];
+    couponSpecialDates?: CouponSpecialDate[];
   };
 }
 

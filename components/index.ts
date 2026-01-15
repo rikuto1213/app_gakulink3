@@ -12,6 +12,7 @@ export { default as Card } from './ui/Card';
 // Feature Components
 export { default as CouponCard } from './CouponCard';
 export { default as StoreCard } from './StoreCard';
+export { default as StoreAccountSidebar } from './StoreAccountSidebar';
 
 /**
  * 使用例:

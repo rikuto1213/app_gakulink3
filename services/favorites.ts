@@ -1,6 +1,6 @@
 // services/favorites.ts
 import apiClient from './api';
-import type { Favorite, StoreWithDistance } from '@/types';
+import type { StoreWithDistance } from '@/types';
 
 /**
  * お気に入りAPIサービス
@@ -10,28 +10,35 @@ export const favoriteService = {
    * お気に入り一覧取得
    */
   async getFavorites(userId: string): Promise<StoreWithDistance[]> {
-    const response = await apiClient.get<StoreWithDistance[]>(`/api/favorites?userId=${userId}`);
-    
+    const response = await apiClient.get<any>(`/api/favorites?userId=${userId}`);
+
     if (response.success && response.data) {
-      return response.data;
+      const data = response.data as any;
+      if (Array.isArray(data)) return data;
+      if (Array.isArray(data.favorites)) return data.favorites;
     }
-    
+
     throw new Error(response.error || 'お気に入りの取得に失敗しました');
   },
 
   /**
    * お気に入り追加
    */
-  async addFavorite(userId: string, storeId: string): Promise<Favorite> {
-    const response = await apiClient.post<Favorite>('/api/favorites', {
+  async addFavorite(userId: string, storeId: string): Promise<void> {
+    const response = await apiClient.post<any>('/api/favorites', {
       userId,
       storeId,
     });
-    
-    if (response.success && response.data) {
-      return response.data;
+
+    if (response.success) {
+      return;
     }
-    
+
+    // すでに登録済みは冪等な成功扱い（フロントの状態が遅れているケースを救済）
+    if (response.error?.includes('既にお気に入り登録されています')) {
+      return;
+    }
+
     throw new Error(response.error || 'お気に入りの追加に失敗しました');
   },
 

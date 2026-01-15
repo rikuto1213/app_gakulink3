@@ -35,6 +35,7 @@ export default function UserRegisterScreen() {
     faculty: '',
     grade: '',
     city: '',
+    isStudent: false,
   });
   const [loading, setLoading] = useState(false);
 
@@ -199,7 +200,7 @@ export default function UserRegisterScreen() {
               <Text style={styles.label}>大学（任意）</Text>
               <TextInput
                 style={styles.input}
-                placeholder="東京大学"
+                placeholder="立命館大学"
                 value={formData.university}
                 onChangeText={(text) => setFormData({ ...formData, university: text })}
               />
@@ -239,7 +240,7 @@ export default function UserRegisterScreen() {
               <Text style={styles.label}>お住まいの市（任意）</Text>
               <TextInput
                 style={styles.input}
-                placeholder="渋谷区"
+                placeholder="草津市"
                 value={formData.city}
                 onChangeText={(text) => setFormData({ ...formData, city: text })}
               />

@@ -13,25 +13,62 @@ import {
 import { useRouter } from 'expo-router';
 import apiClient from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
+import StoreAccountSidebar from '@/components/StoreAccountSidebar';
+
+let storeStatsRouteAvailability: 'unknown' | 'available' | 'missing' = 'unknown';
+let storeStatsRouteMissingAt = 0;
+
+// /api/store/stats が一時的に未デプロイだったケースから自然復帰できるように、
+// "missing" 判定を一定時間で再チェックする（ログノイズを抑えつつ復帰）。
+const STORE_STATS_MISSING_TTL_MS = 60_000;
 
 export default function StoreDashboardScreen() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { storeUser, isAuthenticated } = useAuthStore();
   const [stats, setStats] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
 
   useEffect(() => {
+    // storeUser が復元されるタイミングでも再取得できるようにする
     fetchStats();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeUser?.storeId]);
 
   const fetchStats = async () => {
-    if (!user?.storeId) return;
-    
+    if (!storeUser?.storeId) {
+      setIsLoading(false);
+      return;
+    }
+
     try {
-      const response = await apiClient.get(`/api/admin/stores/${user.storeId}/stats`);
-      if (response.success && response.data) {
-        setStats(response.data);
+      if (
+        storeStatsRouteAvailability === 'missing' &&
+        storeStatsRouteMissingAt > 0 &&
+        Date.now() - storeStatsRouteMissingAt > STORE_STATS_MISSING_TTL_MS
+      ) {
+        storeStatsRouteAvailability = 'unknown';
+      }
+
+      // 1回404になったら以降は /api/store/stats を叩かない（ログノイズ対策）
+      if (storeStatsRouteAvailability !== 'missing') {
+        const response = await apiClient.get('/api/store/stats');
+        if (response.success && response.data) {
+          storeStatsRouteAvailability = 'available';
+          setStats(response.data);
+          return;
+        }
+        if (response.statusCode === 404) {
+          storeStatsRouteAvailability = 'missing';
+          storeStatsRouteMissingAt = Date.now();
+        }
+      }
+
+      const fallback = await apiClient.get(`/api/admin/stores/${storeUser.storeId}/stats`);
+      if (fallback.success && fallback.data) {
+        setStats(fallback.data);
+        return;
       }
     } catch (error) {
       console.error('Stats fetch error:', error);
@@ -68,6 +105,7 @@ export default function StoreDashboardScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <StoreAccountSidebar visible={isAccountOpen} onClose={() => setIsAccountOpen(false)} />
       <ScrollView 
         contentContainerStyle={styles.scrollContent}
         refreshControl={
@@ -76,8 +114,22 @@ export default function StoreDashboardScreen() {
       >
         {/* ヘッダー */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>📊 ダッシュボード</Text>
-          <Text style={styles.headerSubtitle}>店舗の利用状況を確認</Text>
+          <View style={styles.headerRow}>
+            <View style={styles.headerText}>
+              <Text style={styles.headerTitle}>📊 ダッシュボード</Text>
+              <Text style={styles.headerSubtitle}>店舗の利用状況を確認</Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.accountButton}
+              onPress={() => setIsAccountOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="店舗メニュー"
+            >
+              <Text style={styles.accountIcon}>👤</Text>
+              {isAuthenticated && <View style={styles.accountBadge} />}
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* 統計カード */}
@@ -131,7 +183,10 @@ export default function StoreDashboardScreen() {
               <Text style={styles.actionText}>クーポン管理</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.actionCard}>
+            <TouchableOpacity
+              style={styles.actionCard}
+              onPress={() => router.push('/(store)/edit-store')}
+            >
               <Text style={styles.actionIcon}>⚙️</Text>
               <Text style={styles.actionText}>店舗情報編集</Text>
             </TouchableOpacity>
@@ -228,6 +283,15 @@ const styles = StyleSheet.create({
   header: {
     marginBottom: 24,
   },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  headerText: {
+    flex: 1,
+    paddingRight: 12,
+  },
   headerTitle: {
     fontSize: 28,
     fontWeight: 'bold',
@@ -237,6 +301,32 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 14,
     color: '#64748b',
+  },
+  accountButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#ffffff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+    position: 'relative',
+  },
+  accountIcon: {
+    fontSize: 22,
+  },
+  accountBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#10b981',
   },
   statsGrid: {
     flexDirection: 'row',

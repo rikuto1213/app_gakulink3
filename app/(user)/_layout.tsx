@@ -1,6 +1,8 @@
 // app/(user)/_layout.tsx
-import { Tabs } from 'expo-router';
+import React from 'react';
+import { Tabs, Redirect } from 'expo-router';
 import { View, Text, StyleSheet } from 'react-native';
+import { useAuthStore } from '@/store/authStore';
 
 // タブアイコンコンポーネント
 const TabIcon = ({ icon, label, focused }: { icon: string; label: string; focused: boolean }) => (
@@ -11,6 +13,12 @@ const TabIcon = ({ icon, label, focused }: { icon: string; label: string; focuse
 );
 
 export default function UserLayout() {
+  const { isAuthenticated, userType, isLoading } = useAuthStore();
+
+  if (!isLoading && (!isAuthenticated || userType !== 'user')) {
+    return <Redirect href="/(auth)/user-login" />;
+  }
+
   return (
     <Tabs
       screenOptions={{
@@ -75,6 +83,14 @@ export default function UserLayout() {
             <TabIcon icon="💼" label="求人" focused={focused} />
           ),
           tabBarLabel: () => null,
+        }}
+      />
+
+      {/* 一時的に作成したルート。stores内で完結させるためタブからは隠す */}
+      <Tabs.Screen
+        name="store-coupons"
+        options={{
+          href: null,
         }}
       />
     </Tabs>

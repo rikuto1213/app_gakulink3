@@ -12,22 +12,61 @@ import {
   RefreshControl,
   Alert,
   Image,
+  Modal,
+  Animated,
+  Pressable,
+  Dimensions,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useStoreStore } from '@/store/storeStore';
 import { useFavoriteStore } from '@/store/favoriteStore';
 import { useAuthStore } from '@/store/authStore';
+import { authService, apiClient } from '@/services';
+import {
+  HEADER_MIN_HEIGHT,
+  HEADER_PADDING_BOTTOM,
+  HEADER_PADDING_HORIZONTAL,
+  HEADER_PADDING_TOP,
+} from '@/constants/layout';
 
 const CATEGORIES = ['すべて', 'カフェ', 'ラーメン', 'イタリアン', 'ファストフード', '和食'];
+
+type StoreCouponListItem = {
+  id: number;
+  title: string;
+  description?: string | null;
+  validUntil?: string | Date | null;
+};
+
+type CouponsApiResponse = {
+  success?: boolean;
+  coupons?: StoreCouponListItem[];
+};
 
 export default function StoresScreen() {
   const { stores, isLoading, fetchStores } = useStoreStore();
   const { favorites, toggleFavorite, isFavorite, fetchFavorites } = useFavoriteStore();
-  const { user } = useAuthStore();
+  const { user, storeUser, userType, isAuthenticated, logout } = useAuthStore();
+  const router = useRouter();
   
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('すべて');
   const [showStudentOnly, setShowStudentOnly] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [isFavoriteUpdating, setIsFavoriteUpdating] = useState(false);
+  const [favoriteUpdatingName, setFavoriteUpdatingName] = useState<string>('');
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+
+  const [expandedStoreId, setExpandedStoreId] = useState<string | null>(null);
+  const [couponsByStoreId, setCouponsByStoreId] = useState<Record<string, StoreCouponListItem[]>>({});
+  const [couponsLoadingStoreId, setCouponsLoadingStoreId] = useState<string | null>(null);
+  const [couponsErrorByStoreId, setCouponsErrorByStoreId] = useState<Record<string, string | null>>({});
+
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const accountAnim = React.useRef(new Animated.Value(0)).current;
+
+  const screenWidth = Dimensions.get('window').width;
+  const accountPanelWidth = Math.min(320, Math.round(screenWidth * 0.85));
 
   useEffect(() => {
     loadStores();
@@ -51,6 +90,17 @@ export default function StoresScreen() {
     setRefreshing(false);
   };
 
+  const openAccount = () => setIsAccountOpen(true);
+  const closeAccount = () => setIsAccountOpen(false);
+
+  useEffect(() => {
+    Animated.timing(accountAnim, {
+      toValue: isAccountOpen ? 1 : 0,
+      duration: 220,
+      useNativeDriver: true,
+    }).start();
+  }, [isAccountOpen, accountAnim]);
+
   const handleToggleFavorite = async (storeId: string, storeName: string) => {
     if (!user?.id) {
       Alert.alert('ログインが必要です', 'お気に入りに追加するにはログインしてください');
@@ -59,6 +109,11 @@ export default function StoresScreen() {
     
     try {
       const wasFavorite = isFavorite(storeId);
+
+      // 「アラート」的に見せたいので、処理中はモーダルでブロック
+      setFavoriteUpdatingName(storeName);
+      setIsFavoriteUpdating(true);
+
       await toggleFavorite(user.id, storeId);
       
       // 成功のフィードバック
@@ -70,7 +125,92 @@ export default function StoresScreen() {
       );
     } catch (error) {
       Alert.alert('エラー', 'お気に入りの更新に失敗しました');
+    } finally {
+      setIsFavoriteUpdating(false);
+      setFavoriteUpdatingName('');
     }
+  };
+
+  const fetchStoreCoupons = async (storeId: string) => {
+    setCouponsLoadingStoreId(storeId);
+    setCouponsErrorByStoreId((prev) => ({ ...prev, [storeId]: null }));
+
+    try {
+      const qs = new URLSearchParams();
+      qs.append('storeId', storeId);
+      qs.append('isValid', 'true');
+      qs.append('includeStore', 'true');
+      qs.append('includeTimeConfig', 'true');
+
+      const response = await apiClient.get<CouponsApiResponse | StoreCouponListItem[]>(`/api/coupons?${qs.toString()}`);
+
+      if (!response.success) {
+        setCouponsErrorByStoreId((prev) => ({ ...prev, [storeId]: response.error || 'クーポンの取得に失敗しました' }));
+        return;
+      }
+
+      const data: any = response.data;
+      const list: StoreCouponListItem[] = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.coupons)
+          ? data.coupons
+          : [];
+
+      setCouponsByStoreId((prev) => ({ ...prev, [storeId]: list }));
+    } catch (e: any) {
+      setCouponsErrorByStoreId((prev) => ({ ...prev, [storeId]: e?.message || 'クーポンの取得に失敗しました' }));
+    } finally {
+      setCouponsLoadingStoreId((prev) => (prev === storeId ? null : prev));
+    }
+  };
+
+  const toggleStoreCoupons = async (storeId: string) => {
+    if (expandedStoreId === storeId) {
+      setExpandedStoreId(null);
+      return;
+    }
+
+    setExpandedStoreId(storeId);
+
+    if (!couponsByStoreId[storeId]) {
+      await fetchStoreCoupons(storeId);
+    }
+  };
+
+  const handleDeleteAccount = () => {
+    if (!isAuthenticated || userType !== 'user' || !user?.id) {
+      return;
+    }
+
+    Alert.alert(
+      'アカウント削除',
+      'アカウントを削除すると、元に戻せません。\n本当に削除しますか？',
+      [
+        { text: 'キャンセル', style: 'cancel' },
+        {
+          text: '削除する',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              try {
+                closeAccount();
+                setIsDeletingAccount(true);
+
+                await authService.deleteUserAccount(user.id);
+                await logout();
+
+                // 体験を明確にするため、ウェルカムへ戻す
+                router.replace('/(auth)/welcome');
+              } catch (e: any) {
+                Alert.alert('エラー', e?.message || 'アカウント削除に失敗しました');
+              } finally {
+                setIsDeletingAccount(false);
+              }
+            })();
+          },
+        },
+      ]
+    );
   };
 
   const filteredStores = stores.filter((store) => {
@@ -84,8 +224,15 @@ export default function StoresScreen() {
     return matchesSearch && matchesCategory && matchesStudent;
   });
 
-  const renderStoreCard = ({ item }: { item: any }) => (
-    <TouchableOpacity style={styles.storeCard}>
+  const renderStoreCard = ({ item }: { item: any }) => {
+    const storeId = String(item.id);
+    const isExpanded = expandedStoreId === storeId;
+    const coupons = couponsByStoreId[storeId] || [];
+    const isCouponsLoading = couponsLoadingStoreId === storeId;
+    const couponsError = couponsErrorByStoreId[storeId];
+
+    return (
+      <TouchableOpacity style={styles.storeCard} onPress={() => void toggleStoreCoupons(storeId)}>
       {/* 店舗画像・アイコン */}
       <View style={styles.storeImageContainer}>
         {item.imageUrl || item.image ? (
@@ -107,10 +254,16 @@ export default function StoresScreen() {
       {/* 店舗情報 */}
       <View style={styles.storeInfo}>
         <View style={styles.storeHeader}>
-          <Text style={styles.storeName}>{item.name}</Text>
+          <Text style={styles.storeName} numberOfLines={1} ellipsizeMode="tail">
+            {item.name}
+          </Text>
           <TouchableOpacity 
             style={styles.favoriteButton}
-            onPress={() => handleToggleFavorite(item.id, item.name)}
+            onPress={(e) => {
+              // 店舗カード押下の展開を防ぐ
+              (e as any)?.stopPropagation?.();
+              void handleToggleFavorite(item.id, item.name);
+            }}
           >
             <Text style={styles.favoriteIcon}>
               {isFavorite(item.id) ? '❤️' : '♡'}
@@ -118,7 +271,9 @@ export default function StoresScreen() {
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.storeCategory}>{item.category}</Text>
+        <Text style={styles.storeCategory} numberOfLines={1} ellipsizeMode="tail">
+          {item.category}
+        </Text>
         
         <View style={styles.storeDetails}>
           {item.rating && (
@@ -135,7 +290,9 @@ export default function StoresScreen() {
           )}
         </View>
 
-        <Text style={styles.address}>{item.location}</Text>
+        <Text style={styles.address} numberOfLines={1} ellipsizeMode="tail">
+          {item.location}
+        </Text>
 
         {/* クーポン情報 */}
         {item.activeCoupons !== undefined && item.activeCoupons > 0 && (
@@ -148,15 +305,258 @@ export default function StoresScreen() {
           </View>
         )}
       </View>
+
+      {/* 店舗クーポン一覧（この画面内で展開） */}
+      {isExpanded && (
+        <View style={styles.inlineCouponsContainer}>
+          <View style={styles.inlineCouponsHeaderRow}>
+            <Text style={styles.inlineCouponsTitle}>この店舗のクーポン</Text>
+            <TouchableOpacity
+              style={styles.inlineCouponsReload}
+              onPress={(e) => {
+                (e as any)?.stopPropagation?.();
+                void fetchStoreCoupons(storeId);
+              }}
+            >
+              <Text style={styles.inlineCouponsReloadText}>再読み込み</Text>
+            </TouchableOpacity>
+          </View>
+
+          {isCouponsLoading ? (
+            <View style={styles.inlineCouponsLoadingRow}>
+              <ActivityIndicator size="small" color="#667eea" />
+              <Text style={styles.inlineCouponsLoadingText}>読み込み中...</Text>
+            </View>
+          ) : couponsError ? (
+            <Text style={styles.inlineCouponsErrorText}>{couponsError}</Text>
+          ) : coupons.length === 0 ? (
+            <Text style={styles.inlineCouponsEmptyText}>有効なクーポンがありません</Text>
+          ) : (
+            coupons.map((c) => (
+              <View key={String(c.id)} style={styles.inlineCouponItem}>
+                <Text style={styles.inlineCouponTitleText} numberOfLines={1} ellipsizeMode="tail">
+                  🎫 {c.title}
+                </Text>
+                {!!c.description && (
+                  <Text style={styles.inlineCouponDescText} numberOfLines={2} ellipsizeMode="tail">
+                    {c.description}
+                  </Text>
+                )}
+                <Text style={styles.inlineCouponMetaText}>
+                  期限: {c.validUntil ? new Date(c.validUntil).toLocaleDateString('ja-JP') : '無期限'}
+                </Text>
+              </View>
+            ))
+          )}
+        </View>
+      )}
     </TouchableOpacity>
-  );
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>
+      <Modal
+        transparent
+        visible={isFavoriteUpdating}
+        animationType="fade"
+        onRequestClose={() => {
+          // 処理中は閉じさせない
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <ActivityIndicator size="large" color="#667eea" />
+            <Text style={styles.modalTitle}>お気に入り更新中...</Text>
+            {!!favoriteUpdatingName && (
+              <Text style={styles.modalSubtitle} numberOfLines={1} ellipsizeMode="tail">
+                {favoriteUpdatingName}
+              </Text>
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        transparent
+        visible={isDeletingAccount}
+        animationType="fade"
+        onRequestClose={() => {
+          // 処理中は閉じさせない
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <ActivityIndicator size="large" color="#ef4444" />
+            <Text style={styles.modalTitle}>アカウント削除中...</Text>
+            <Text style={styles.modalSubtitle}>しばらくお待ちください</Text>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        transparent
+        visible={isAccountOpen}
+        animationType="none"
+        onRequestClose={closeAccount}
+      >
+        <View style={styles.accountOverlay}>
+          <Pressable style={styles.accountBackdrop} onPress={closeAccount} />
+
+          <Animated.View
+            style={[
+              styles.accountPanel,
+              {
+                width: accountPanelWidth,
+                transform: [
+                  {
+                    translateX: accountAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [accountPanelWidth, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            <View style={styles.accountHeader}>
+              <Text style={styles.accountTitle}>アカウント</Text>
+              <TouchableOpacity onPress={closeAccount} style={styles.accountCloseButton}>
+                <Text style={styles.accountCloseText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.accountSection}>
+              <Text style={styles.accountSectionTitle}>ログイン状態</Text>
+              <Text style={styles.accountValue}>{isAuthenticated ? 'ログイン中' : '未ログイン'}</Text>
+              {isAuthenticated && (
+                <Text style={styles.accountSubValue}>
+                  種別: {userType === 'store' ? '店舗' : 'ユーザー'}
+                </Text>
+              )}
+            </View>
+
+            {isAuthenticated ? (
+              <View style={styles.accountSection}>
+                <Text style={styles.accountSectionTitle}>アカウント情報</Text>
+
+                {userType === 'user' ? (
+                  <>
+                    <Text style={styles.accountRow}><Text style={styles.accountKey}>メール: </Text>{user?.email ?? '-'}</Text>
+                    <Text style={styles.accountRow}><Text style={styles.accountKey}>ユーザーID: </Text>{user?.id ?? '-'}</Text>
+                    <Text style={styles.accountRow}><Text style={styles.accountKey}>メール認証: </Text>{user?.emailVerified ? '済' : '未'}</Text>
+                    {!!user?.university && (
+                      <Text style={styles.accountRow}><Text style={styles.accountKey}>大学: </Text>{user.university}</Text>
+                    )}
+                    {!!user?.faculty && (
+                      <Text style={styles.accountRow}><Text style={styles.accountKey}>学部: </Text>{user.faculty}</Text>
+                    )}
+                    {!!user?.grade && (
+                      <Text style={styles.accountRow}><Text style={styles.accountKey}>学年: </Text>{user.grade}</Text>
+                    )}
+                    {!!user?.city && (
+                      <Text style={styles.accountRow}><Text style={styles.accountKey}>居住地: </Text>{user.city}</Text>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.accountRow}><Text style={styles.accountKey}>メール: </Text>{storeUser?.email ?? '-'}</Text>
+                    <Text style={styles.accountRow}><Text style={styles.accountKey}>店舗ユーザーID: </Text>{storeUser?.id ?? '-'}</Text>
+                    <Text style={styles.accountRow}><Text style={styles.accountKey}>店舗ID: </Text>{(storeUser as any)?.storeId ?? '-'}</Text>
+                    {!!(storeUser as any)?.store?.name && (
+                      <Text style={styles.accountRow}><Text style={styles.accountKey}>店舗名: </Text>{(storeUser as any).store.name}</Text>
+                    )}
+                  </>
+                )}
+              </View>
+            ) : (
+              <View style={styles.accountSection}>
+                <Text style={styles.accountSectionTitle}>ログイン</Text>
+                <TouchableOpacity
+                  style={[styles.accountActionButton, styles.accountPrimaryButton]}
+                  onPress={() => {
+                    closeAccount();
+                    router.push('/(auth)/user-register');
+                  }}
+                >
+                  <Text style={[styles.accountActionText, styles.accountPrimaryText]}>新規登録</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.accountActionButton}
+                  onPress={() => {
+                    closeAccount();
+                    router.push('/(auth)/user-login');
+                  }}
+                >
+                  <Text style={styles.accountActionText}>ユーザーログイン</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.accountActionButton}
+                  onPress={() => {
+                    closeAccount();
+                    router.push('/(auth)/store-login');
+                  }}
+                >
+                  <Text style={styles.accountActionText}>店舗ログイン</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {isAuthenticated && (
+              <View style={styles.accountSection}>
+                <Text style={styles.accountSectionTitle}>操作</Text>
+                {userType === 'user' ? (
+                  <TouchableOpacity
+                    style={[styles.accountActionButton, styles.accountLogoutButton]}
+                    onPress={handleDeleteAccount}
+                  >
+                    <Text style={[styles.accountActionText, styles.accountLogoutText]}>アカウントを削除する</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.accountActionButton}
+                    onPress={() => {
+                      closeAccount();
+                      router.push('/(store)/dashboard');
+                    }}
+                  >
+                    <Text style={styles.accountActionText}>店舗ダッシュボード</Text>
+                  </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                  style={[styles.accountActionButton, styles.accountLogoutButton]}
+                  onPress={async () => {
+                    await logout();
+                    closeAccount();
+                  }}
+                >
+                  <Text style={[styles.accountActionText, styles.accountLogoutText]}>ログアウト</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </Animated.View>
+        </View>
+      </Modal>
+
       {/* ヘッダー */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>店舗を探す</Text>
-        <Text style={styles.headerSubtitle}>近くのお得な店舗</Text>
+        <View style={styles.headerRow}>
+          <View style={styles.headerText}>
+            <Text style={styles.headerTitle}>店舗を探す</Text>
+            <Text style={styles.headerSubtitle}>近くのお得な店舗</Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.accountButton}
+            onPress={openAccount}
+            accessibilityRole="button"
+            accessibilityLabel="アカウント"
+          >
+            <Text style={styles.accountIcon}>👤</Text>
+            {isAuthenticated && <View style={styles.accountBadge} />}
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* 検索バー */}
@@ -259,10 +659,21 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#ffffff',
-    padding: 20,
-    paddingTop: 10,
+    minHeight: HEADER_MIN_HEIGHT,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingTop: HEADER_PADDING_TOP,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  headerText: {
+    flex: 1,
   },
   headerTitle: {
     fontSize: 28,
@@ -273,6 +684,152 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 14,
     color: '#64748b',
+  },
+  accountButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  accountIcon: {
+    fontSize: 18,
+  },
+  accountBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#22c55e',
+    borderWidth: 1,
+    borderColor: '#ffffff',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+  },
+  modalTitle: {
+    marginTop: 12,
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1a202c',
+  },
+  modalSubtitle: {
+    marginTop: 6,
+    fontSize: 12,
+    color: '#64748b',
+  },
+
+  accountOverlay: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+  },
+  accountBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  accountPanel: {
+    height: '100%',
+    backgroundColor: '#ffffff',
+    paddingTop: 44,
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+  },
+  accountHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  accountTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#1a202c',
+  },
+  accountCloseButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  accountCloseText: {
+    fontSize: 16,
+    color: '#64748b',
+    fontWeight: '700',
+  },
+  accountSection: {
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
+  },
+  accountSectionTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#64748b',
+    marginBottom: 8,
+  },
+  accountValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1a202c',
+  },
+  accountSubValue: {
+    marginTop: 4,
+    fontSize: 12,
+    color: '#64748b',
+  },
+  accountRow: {
+    fontSize: 13,
+    color: '#1a202c',
+    marginBottom: 6,
+  },
+  accountKey: {
+    color: '#64748b',
+    fontWeight: '700',
+  },
+  accountActionButton: {
+    backgroundColor: '#f1f5f9',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    marginBottom: 10,
+  },
+  accountActionText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1a202c',
+    textAlign: 'center',
+  },
+  accountLogoutButton: {
+    backgroundColor: '#fee2e2',
+  },
+  accountLogoutText: {
+    color: '#b91c1c',
+  },
+  accountPrimaryButton: {
+    backgroundColor: '#e0e7ff',
+  },
+  accountPrimaryText: {
+    color: '#3730a3',
   },
   searchContainer: {
     backgroundColor: '#ffffff',
@@ -367,7 +924,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   listContent: {
-    padding: 16,
+    padding: 12,
   },
   storeCard: {
     backgroundColor: '#ffffff',
@@ -378,11 +935,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 3,
-    flexDirection: 'row',
+    flexDirection: 'column',
     overflow: 'hidden',
   },
   storeImageContainer: {
-    width: 100,
+    width: '100%',
+    height: 140,
     backgroundColor: '#f1f5f9',
     justifyContent: 'center',
     alignItems: 'center',
@@ -411,16 +969,17 @@ const styles = StyleSheet.create({
   },
   storeInfo: {
     flex: 1,
-    padding: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
   },
   storeHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 4,
+    marginBottom: 2,
   },
   storeName: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 'bold',
     color: '#1a202c',
     flex: 1,
@@ -433,15 +992,15 @@ const styles = StyleSheet.create({
     color: '#ef4444',
   },
   storeCategory: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#667eea',
     fontWeight: '600',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   storeDetails: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   ratingContainer: {
     flexDirection: 'row',
@@ -469,22 +1028,102 @@ const styles = StyleSheet.create({
   address: {
     fontSize: 12,
     color: '#94a3b8',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   couponInfo: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingVertical: 3,
   },
   couponBadge: {
     backgroundColor: '#fef3c7',
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: 12,
   },
   couponBadgeText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     color: '#92400e',
+  },
+  inlineCouponsContainer: {
+    backgroundColor: '#f8fafc',
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 14,
+  },
+  inlineCouponsHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  inlineCouponsTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  inlineCouponsReload: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: '#e0e7ff',
+  },
+  inlineCouponsReloadText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#3730a3',
+  },
+  inlineCouponsLoadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+  },
+  inlineCouponsLoadingText: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '700',
+  },
+  inlineCouponsErrorText: {
+    fontSize: 12,
+    color: '#b91c1c',
+    fontWeight: '700',
+    paddingVertical: 8,
+  },
+  inlineCouponsEmptyText: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '700',
+    paddingVertical: 8,
+  },
+  inlineCouponItem: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginBottom: 10,
+  },
+  inlineCouponTitleText: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#0f172a',
+  },
+  inlineCouponDescText: {
+    marginTop: 6,
+    fontSize: 12,
+    color: '#475569',
+    lineHeight: 16,
+    fontWeight: '600',
+  },
+  inlineCouponMetaText: {
+    marginTop: 8,
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '700',
   },
   emptyContainer: {
     alignItems: 'center',

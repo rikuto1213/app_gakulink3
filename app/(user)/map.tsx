@@ -8,9 +8,17 @@ import {
   Dimensions,
   ActivityIndicator,
   Alert,
+  SafeAreaView,
 } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { useStoreStore } from '@/store/storeStore';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  HEADER_MIN_HEIGHT,
+  HEADER_PADDING_BOTTOM,
+  HEADER_PADDING_HORIZONTAL,
+  HEADER_PADDING_TOP,
+} from '@/constants/layout';
 
 const { width, height } = Dimensions.get('window');
 
@@ -25,6 +33,9 @@ export default function MapScreen() {
   const { stores, fetchStores, isLoading } = useStoreStore();
   const [selectedStore, setSelectedStore] = useState<any | null>(null);
   const [showStudentOnly, setShowStudentOnly] = useState(false);
+  const insets = useSafeAreaInsets();
+
+  const overlayHeaderHeight = insets.top + HEADER_MIN_HEIGHT;
 
   useEffect(() => {
     fetchStores();
@@ -87,9 +98,9 @@ export default function MapScreen() {
                   {getMarkerEmoji(store.category)}
                 </Text>
               </View>
-              {store.activeCoupons > 0 && (
+                {(store.activeCoupons ?? 0) > 0 && (
                 <View style={styles.markerBadge}>
-                  <Text style={styles.markerBadgeText}>{store.activeCoupons}</Text>
+                    <Text style={styles.markerBadgeText}>{store.activeCoupons ?? 0}</Text>
                 </View>
               )}
             </View>
@@ -98,17 +109,17 @@ export default function MapScreen() {
       </MapView>
 
       {/* ヘッダー */}
-      <View style={styles.header}>
+      <SafeAreaView style={styles.header}>
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>📍 地図</Text>
           <Text style={styles.headerSubtitle}>
             {filteredStores.length}件の店舗
           </Text>
         </View>
-      </View>
+      </SafeAreaView>
 
       {/* 学割フィルター */}
-      <View style={styles.filterButton}>
+      <View style={[styles.filterButton, { top: overlayHeaderHeight + 12 }]}>
         <TouchableOpacity
           style={[
             styles.studentFilterButton,
@@ -151,11 +162,11 @@ export default function MapScreen() {
               <Text style={styles.cardCategory}>{selectedStore.category}</Text>
             </View>
 
-            {selectedStore.activeCoupons > 0 && (
+            {(selectedStore.activeCoupons ?? 0) > 0 && (
               <View style={styles.cardCoupons}>
                 <View style={styles.couponBadge}>
                   <Text style={styles.couponBadgeText}>
-                    🎫 {selectedStore.activeCoupons}件のクーポン
+                    🎫 {selectedStore.activeCoupons ?? 0}件のクーポン
                   </Text>
                 </View>
               </View>
@@ -210,11 +221,26 @@ const styles = StyleSheet.create({
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8fafc' },
   loadingText: { marginTop: 16, fontSize: 16, color: '#64748b' },
   map: { width: width, height: height },
-  header: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: 'rgba(255, 255, 255, 0.95)', paddingTop: 60, paddingHorizontal: 20, paddingBottom: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 5 },
+  header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    minHeight: HEADER_MIN_HEIGHT,
+    paddingTop: HEADER_PADDING_TOP,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingBottom: HEADER_PADDING_BOTTOM,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
+  },
   headerContent: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerTitle: { fontSize: 24, fontWeight: 'bold', color: '#1a202c' },
   headerSubtitle: { fontSize: 14, color: '#64748b', fontWeight: '600' },
-  filterButton: { position: 'absolute', top: 140, right: 20 },
+  filterButton: { position: 'absolute', right: 20 },
   studentFilterButton: { backgroundColor: '#ffffff', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 4, elevation: 3, borderWidth: 2, borderColor: '#e2e8f0' },
   studentFilterButtonActive: { backgroundColor: '#667eea', borderColor: '#667eea' },
   studentFilterButtonText: { fontSize: 14, fontWeight: '600', color: '#475569' },

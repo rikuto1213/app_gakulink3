@@ -1,5 +1,5 @@
 // app/(store)/coupons.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,10 +12,20 @@ import {
   RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useFocusEffect } from '@react-navigation/native';
 import apiClient from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
+import StoreAccountSidebar from '@/components/StoreAccountSidebar';
+import {
+  HEADER_MIN_HEIGHT,
+  HEADER_PADDING_BOTTOM,
+  HEADER_PADDING_HORIZONTAL,
+  HEADER_PADDING_TOP,
+} from '@/constants/layout';
 
 type CouponStatus = 'active' | 'inactive' | 'expired';
+
+type MessageResponse = { message?: string };
 
 const getStatusColor = (status: CouponStatus) => {
   switch (status) {
@@ -45,29 +55,54 @@ const getStatusText = (status: CouponStatus) => {
 
 export default function StoreCouponsScreen() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { storeUser, isAuthenticated } = useAuthStore();
   const [coupons, setCoupons] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchCoupons();
-  }, []);
+  const isFetchingRef = useRef(false);
 
   const fetchCoupons = async () => {
-    if (!user?.storeId) return;
-    
+    // フォーカス復帰/連続レンダーで二重に叩かない
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+
+    if (!storeUser?.storeId) {
+      setErrorMessage('店舗情報が取得できません。ログインし直してください');
+      setCoupons([]);
+      setIsLoading(false);
+      isFetchingRef.current = false;
+      return;
+    }
+
     try {
-      const response = await apiClient.get(`/api/admin/stores/${user.storeId}/coupons`);
-      if (response.success && response.data) {
+      setErrorMessage(null);
+      const response = await apiClient.get<any[]>(`/api/admin/stores/${storeUser.storeId}/coupons`);
+      if (response.success) {
         setCoupons(Array.isArray(response.data) ? response.data : []);
+      } else {
+        setCoupons([]);
+        setErrorMessage(response.error || 'クーポンの取得に失敗しました');
       }
     } catch (error) {
       console.error('Coupons fetch error:', error);
+      setCoupons([]);
+      setErrorMessage('クーポンの取得に失敗しました');
     } finally {
       setIsLoading(false);
+      isFetchingRef.current = false;
     }
   };
+
+  // 画面に戻ってきたタイミングでも再取得（作成/編集後に一覧が更新されない問題の対策）
+  useFocusEffect(
+    useCallback(() => {
+      fetchCoupons();
+      return () => {};
+    }, [storeUser?.storeId])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -76,7 +111,7 @@ export default function StoreCouponsScreen() {
   };
 
   const handleToggleStatus = async (id: string, currentStatus: CouponStatus) => {
-    if (!user?.storeId) return;
+    if (!storeUser?.storeId) return;
     
     Alert.alert(
       'クーポンの状態変更',
@@ -87,8 +122,8 @@ export default function StoreCouponsScreen() {
           text: '変更する',
           onPress: async () => {
             try {
-              const response = await apiClient.put(
-                `/api/admin/stores/${user.storeId}/coupons/${id}/toggle`,
+              const response = await apiClient.put<MessageResponse>(
+                `/api/admin/stores/${storeUser.storeId}/coupons/${id}/toggle`,
                 {}
               );
               if (response.success) {
@@ -114,7 +149,7 @@ export default function StoreCouponsScreen() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!user?.storeId) return;
+    if (!storeUser?.storeId) return;
     
     Alert.alert(
       'クーポンの削除',
@@ -127,7 +162,7 @@ export default function StoreCouponsScreen() {
           onPress: async () => {
             try {
               const response = await apiClient.delete(
-                `/api/admin/stores/${user.storeId}/coupons/${id}`
+                `/api/admin/stores/${storeUser.storeId}/coupons/${id}`
               );
               if (response.success) {
                 Alert.alert('成功', 'クーポンを削除しました');
@@ -235,10 +270,25 @@ export default function StoreCouponsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <StoreAccountSidebar visible={isAccountOpen} onClose={() => setIsAccountOpen(false)} />
       {/* ヘッダー */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>クーポン管理</Text>
-        <Text style={styles.headerSubtitle}>全{coupons.length}件</Text>
+        <View style={styles.headerRow}>
+          <View style={styles.headerText}>
+            <Text style={styles.headerTitle}>クーポン管理</Text>
+            <Text style={styles.headerSubtitle}>全{coupons.length}件</Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.accountButton}
+            onPress={() => setIsAccountOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="店舗メニュー"
+          >
+            <Text style={styles.accountIcon}>👤</Text>
+            {isAuthenticated && <View style={styles.accountBadge} />}
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* クーポンリスト */}
@@ -254,7 +304,20 @@ export default function StoreCouponsScreen() {
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>📋</Text>
             <Text style={styles.emptyText}>クーポンがありません</Text>
-            <Text style={styles.emptySubtext}>新しいクーポンを作成しましょう!</Text>
+            <Text style={styles.emptySubtext}>
+              {errorMessage ? errorMessage : '新しいクーポンを作成しましょう!'}
+            </Text>
+            {!!errorMessage && (
+              <TouchableOpacity
+                style={styles.retryButton}
+                onPress={() => {
+                  setIsLoading(true);
+                  fetchCoupons();
+                }}
+              >
+                <Text style={styles.retryButtonText}>再読み込み</Text>
+              </TouchableOpacity>
+            )}
           </View>
         }
       />
@@ -277,9 +340,19 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#ffffff',
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    minHeight: HEADER_MIN_HEIGHT,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingTop: HEADER_PADDING_TOP,
+    paddingBottom: HEADER_PADDING_BOTTOM,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  headerText: {
+    flex: 1,
+    paddingRight: 12,
   },
   headerTitle: {
     fontSize: 24,
@@ -290,6 +363,32 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 14,
     color: '#64748b',
+  },
+  accountButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#ffffff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+    position: 'relative',
+  },
+  accountIcon: {
+    fontSize: 22,
+  },
+  accountBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#10b981',
   },
   listContent: {
     padding: 16,
@@ -434,6 +533,18 @@ const styles = StyleSheet.create({
   emptySubtext: {
     fontSize: 14,
     color: '#64748b',
+  },
+  retryButton: {
+    marginTop: 16,
+    backgroundColor: '#e2e8f0',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  retryButtonText: {
+    color: '#334155',
+    fontSize: 14,
+    fontWeight: '600',
   },
   loadingContainer: {
     flex: 1,

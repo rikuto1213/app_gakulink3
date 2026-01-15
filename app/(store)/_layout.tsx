@@ -1,6 +1,8 @@
 // app/(store)/_layout.tsx
-import { Tabs } from 'expo-router';
+import React from 'react';
+import { Tabs, Redirect } from 'expo-router';
 import { View, Text, StyleSheet } from 'react-native';
+import { useAuthStore } from '@/store/authStore';
 
 // タブアイコンコンポーネント
 const TabIcon = ({ icon, label, focused }: { icon: string; label: string; focused: boolean }) => (
@@ -11,6 +13,13 @@ const TabIcon = ({ icon, label, focused }: { icon: string; label: string; focuse
 );
 
 export default function StoreLayout() {
+  const { isAuthenticated, userType, isLoading } = useAuthStore();
+
+  // 未ログイン/種別違いの場合は店舗ログインへ（ログアウト時の画面残り対策）
+  if (!isLoading && (!isAuthenticated || userType !== 'store')) {
+    return <Redirect href="/(auth)/store-login" />;
+  }
+
   return (
     <Tabs
       screenOptions={{
@@ -56,6 +65,14 @@ export default function StoreLayout() {
           ),
           tabBarLabel: () => null,
           href: null, // タブに表示しないが画面として存在
+        }}
+      />
+
+      <Tabs.Screen
+        name="edit-store"
+        options={{
+          title: '店舗情報編集',
+          href: null,
         }}
       />
     </Tabs>

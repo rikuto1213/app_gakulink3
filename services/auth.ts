@@ -154,4 +154,21 @@ export const authService = {
     
     return null;
   },
+
+  /**
+   * ユーザーアカウント削除（本人のみ）
+   */
+  async deleteUserAccount(userId: string): Promise<void> {
+    if (!userId) {
+      throw new Error('ユーザーIDが必要です');
+    }
+
+    const response = await apiClient.delete<{ success: boolean; message?: string }>(
+      `/api/users/${userId}`
+    );
+
+    if (!response.success) {
+      throw new Error(response.error || 'アカウント削除に失敗しました');
+    }
+  },
 };

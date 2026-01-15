@@ -10,9 +10,29 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import {
+  HEADER_MIN_HEIGHT,
+  HEADER_PADDING_BOTTOM,
+  HEADER_PADDING_HORIZONTAL,
+  HEADER_PADDING_TOP,
+} from '@/constants/layout';
+
+type CouponStatus = 'active' | 'inactive' | 'expired';
+
+type MockCoupon = {
+  id: string;
+  title: string;
+  status: CouponStatus;
+  discount: string;
+  target: string;
+  studentOnly: boolean;
+  usageLimit: string;
+  expiresAt: string;
+  usageCount: number;
+};
 
 // 仮のクーポンデータ
-const MOCK_COUPONS = [
+const MOCK_COUPONS: MockCoupon[] = [
   {
     id: '1',
     title: 'ランチ10%OFF',
@@ -58,8 +78,6 @@ const MOCK_COUPONS = [
     usageCount: 12,
   },
 ];
-
-type CouponStatus = 'active' | 'inactive' | 'expired';
 
 const getStatusColor = (status: CouponStatus) => {
   switch (status) {
@@ -246,7 +264,10 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#ffffff',
-    padding: 20,
+    minHeight: HEADER_MIN_HEIGHT,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingTop: HEADER_PADDING_TOP,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
   },

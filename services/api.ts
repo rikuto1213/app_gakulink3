@@ -56,7 +56,9 @@ class ApiClient {
           // TODO: ログイン画面にリダイレクト
         }
 
-        return Promise.reject(this.handleError(error));
+        // ここで独自エラー型に変換すると、呼び出し側のcatchでAxiosErrorとして扱えず
+        // config等が欠落して二重ログが出るため、そのまま投げる
+        return Promise.reject(error);
       }
     );
   }
@@ -91,6 +93,8 @@ class ApiClient {
   async clearToken(): Promise<void> {
     try {
       await SecureStore.deleteItemAsync('authToken');
+      // userType も同時にクリアして、ログアウト後に種別が残らないようにする
+      await SecureStore.deleteItemAsync('userType');
       this.token = null;
     } catch (error) {
       console.error('Failed to clear token:', error);
@@ -123,44 +127,94 @@ class ApiClient {
   /**
    * エラーハンドリング
    */
-  private handleError(error: AxiosError): ErrorResponse {
-    console.error('🔴 API Error:', {
-      message: error.message,
-      config: {
-        url: error.config?.url,
-        method: error.config?.method,
-        baseURL: error.config?.baseURL,
-      },
-      response: error.response ? {
-        status: error.response.status,
-        data: error.response.data,
-      } : 'No response',
-    });
-
-    if (error.response) {
-      // サーバーからのエラーレスポンス
-      const data = error.response.data as any;
+  private handleError(error: unknown): ErrorResponse {
+    // 既にErrorResponseが投げられているケース（念のため）
+    const maybeErrorResponse = error as Partial<ErrorResponse> | null;
+    if (
+      maybeErrorResponse &&
+      typeof maybeErrorResponse === 'object' &&
+      typeof maybeErrorResponse.error === 'string' &&
+      typeof maybeErrorResponse.statusCode === 'number'
+    ) {
       return {
-        error: data.error || 'Server Error',
-        message: data.message || 'An error occurred',
-        statusCode: error.response.status,
+        error: maybeErrorResponse.error,
+        message: maybeErrorResponse.message,
+        statusCode: maybeErrorResponse.statusCode,
       };
-    } else if (error.request) {
-      // リクエストは送信されたがレスポンスがない
-      console.error('🔴 Network Error - No response received:', error.request);
+    }
+
+    const axiosError = error as AxiosError;
+
+    // NOTE:
+    // Expo/React Native の console.error はスタックトレース付きで出力されやすく、
+    // さらに Next.js の 404 HTML など巨大なレスポンスを丸ごと吐きがち。
+    // ここでは「変換処理」に徹して、ログは必要最小限に留める。
+    const status = axiosError?.response?.status;
+    const shouldLog = __DEV__ && (status === undefined || status >= 500);
+    if (shouldLog) {
+      const responseData = axiosError?.response?.data as unknown;
+      const dataSummary =
+        typeof responseData === 'string'
+          ? `${responseData.slice(0, 120)}${responseData.length > 120 ? '…(truncated)' : ''}`
+          : typeof responseData === 'object' && responseData !== null
+            ? {
+                error: (responseData as any)?.error,
+                message: (responseData as any)?.message,
+              }
+            : responseData;
+
+      console.log('⚠️ API Debug (5xx/unknown):', {
+        message: axiosError?.message,
+        url: axiosError?.config?.url,
+        method: axiosError?.config?.method,
+        baseURL: axiosError?.config?.baseURL,
+        status,
+        dataSummary,
+      });
+    }
+
+    if (axiosError?.response) {
+      const data = axiosError.response.data as any;
+      const serverError = typeof data?.error === 'string' ? data.error : 'Server Error';
+      let serverMessage =
+        typeof data?.message === 'string'
+          ? data.message
+          : typeof data?.error === 'string'
+            ? data.error
+            : 'An error occurred';
+
+      const missingFieldsRaw = (data as any)?.missingFields;
+      const missingFields = Array.isArray(missingFieldsRaw)
+        ? missingFieldsRaw.filter((v: unknown) => typeof v === 'string')
+        : [];
+
+      if (missingFields.length > 0) {
+        serverMessage = `${serverMessage}\n不足項目: ${missingFields.join(', ')}`;
+      }
+
+      return {
+        error: serverError,
+        message: serverMessage,
+        statusCode: axiosError.response.status,
+      };
+    }
+
+    if ((axiosError as any)?.request) {
+      if (__DEV__) {
+        console.log('⚠️ Network Error - No response received');
+      }
       return {
         error: 'Network Error',
         message: `ネットワークエラー: ${API_BASE_URL} に接続できません`,
         statusCode: 0,
       };
-    } else {
-      // リクエスト設定中のエラー
-      return {
-        error: 'Request Error',
-        message: error.message || 'リクエストエラーが発生しました',
-        statusCode: 0,
-      };
     }
+
+    return {
+      error: 'Request Error',
+      message: axiosError?.message || 'リクエストエラーが発生しました',
+      statusCode: 0,
+    };
   }
 
   /**
@@ -174,13 +228,18 @@ class ApiClient {
       return {
         success: true,
         data: response.data,
+        statusCode: response.status,
       };
     } catch (error) {
-      console.error(`❌ GET Failed: ${url}`, error);
-      const errorResponse = this.handleError(error as AxiosError);
+      const errorResponse = this.handleError(error);
+      console.log(`❌ GET Failed: ${url}`, {
+        statusCode: errorResponse.statusCode,
+        message: errorResponse.message,
+      });
       return {
         success: false,
         error: errorResponse.message,
+        statusCode: errorResponse.statusCode,
       };
     }
   }
@@ -196,13 +255,18 @@ class ApiClient {
       return {
         success: true,
         data: response.data,
+        statusCode: response.status,
       };
     } catch (error) {
-      console.error(`❌ POST Failed: ${url}`, error);
-      const errorResponse = this.handleError(error as AxiosError);
+      const errorResponse = this.handleError(error);
+      console.log(`❌ POST Failed: ${url}`, {
+        statusCode: errorResponse.statusCode,
+        message: errorResponse.message,
+      });
       return {
         success: false,
         error: errorResponse.message,
+        statusCode: errorResponse.statusCode,
       };
     }
   }
@@ -216,12 +280,14 @@ class ApiClient {
       return {
         success: true,
         data: response.data,
+        statusCode: response.status,
       };
     } catch (error) {
-      const errorResponse = this.handleError(error as AxiosError);
+      const errorResponse = this.handleError(error);
       return {
         success: false,
         error: errorResponse.message,
+        statusCode: errorResponse.statusCode,
       };
     }
   }
@@ -235,12 +301,14 @@ class ApiClient {
       return {
         success: true,
         data: response.data,
+        statusCode: response.status,
       };
     } catch (error) {
-      const errorResponse = this.handleError(error as AxiosError);
+      const errorResponse = this.handleError(error);
       return {
         success: false,
         error: errorResponse.message,
+        statusCode: errorResponse.statusCode,
       };
     }
   }

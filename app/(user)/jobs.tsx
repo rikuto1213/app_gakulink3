@@ -13,6 +13,12 @@ import {
   RefreshControl,
 } from 'react-native';
 import apiClient from '@/services/api';
+import {
+  HEADER_MIN_HEIGHT,
+  HEADER_PADDING_BOTTOM,
+  HEADER_PADDING_HORIZONTAL,
+  HEADER_PADDING_TOP,
+} from '@/constants/layout';
 
 const JOB_TYPES = ['すべて', 'アルバイト', 'パート', '正社員'];
 
@@ -63,22 +69,6 @@ export default function JobsScreen() {
       }
       return newSet;
     });
-  };
-
-  const handleApply = (jobId: number, storeName: string, position: string) => {
-    Alert.alert(
-      '応募確認',
-      `「${storeName} - ${position}」に応募しますか?`,
-      [
-        { text: 'キャンセル', style: 'cancel' },
-        {
-          text: '応募する',
-          onPress: () => {
-            Alert.alert('完了', '応募が完了しました!\n店舗から連絡をお待ちください。');
-          },
-        },
-      ]
-    );
   };
 
   const filteredJobs = jobs.filter((job) => {
@@ -145,12 +135,6 @@ export default function JobsScreen() {
 
       <View style={styles.jobFooter}>
         <Text style={styles.postedAt}>投稿: {item.postedAt}</Text>
-        <TouchableOpacity
-          style={styles.applyButton}
-          onPress={() => handleApply(item.id, item.storeName, item.title)}
-        >
-          <Text style={styles.applyButtonText}>応募する →</Text>
-        </TouchableOpacity>
       </View>
     </View>
   );
@@ -260,7 +244,15 @@ export default function JobsScreen() {
 // スタイルは前のバージョンと同じなので省略
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
-  header: { backgroundColor: '#ffffff', padding: 20, borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
+  header: {
+    backgroundColor: '#ffffff',
+    minHeight: HEADER_MIN_HEIGHT,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingTop: HEADER_PADDING_TOP,
+    paddingBottom: HEADER_PADDING_BOTTOM,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+  },
   headerTitle: { fontSize: 28, fontWeight: 'bold', color: '#1a202c', marginBottom: 4 },
   headerSubtitle: { fontSize: 14, color: '#64748b' },
   searchContainer: { backgroundColor: '#ffffff', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
@@ -304,8 +296,6 @@ const styles = StyleSheet.create({
   featureTagText: { fontSize: 12, color: '#475569', fontWeight: '600' },
   jobFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
   postedAt: { fontSize: 12, color: '#94a3b8' },
-  applyButton: { backgroundColor: '#667eea', paddingHorizontal: 20, paddingVertical: 8, borderRadius: 8 },
-  applyButtonText: { color: '#ffffff', fontSize: 14, fontWeight: 'bold' },
   emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
   emptyIcon: { fontSize: 64, marginBottom: 16 },
   emptyText: { fontSize: 18, fontWeight: 'bold', color: '#334155', marginBottom: 8 },
