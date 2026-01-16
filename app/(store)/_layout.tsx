@@ -95,6 +95,55 @@ export default function StoreLayout() {
           href: null,
         }}
       />
+      <Tabs.Screen
+        name="ads"
+        options={{
+          title: '広告一覧',
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="ads/[adId]"
+        options={{
+          title: '広告詳細',
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="coupons_old"
+        options={{
+          title: 'クーポン旧',
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="store-ad"
+        options={{
+          title: '店舗広告',
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="create-job"
+        options={{
+          title: '求人作成',
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="edit-job/[jobId]"
+        options={{
+          title: '求人編集',
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="job/[jobId]"
+        options={{
+          title: '求人詳細',
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }
