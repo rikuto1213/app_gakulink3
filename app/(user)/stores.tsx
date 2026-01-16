@@ -22,6 +22,7 @@ import { useStoreStore } from '@/store/storeStore';
 import { useFavoriteStore } from '@/store/favoriteStore';
 import { useAuthStore } from '@/store/authStore';
 import { authService, apiClient } from '@/services';
+import { getCouponAvailability, getCouponAvailabilityWindowForToday } from '@/utils/couponAvailability';
 import {
   HEADER_MIN_HEIGHT,
   HEADER_PADDING_BOTTOM,
@@ -36,6 +37,16 @@ type StoreCouponListItem = {
   title: string;
   description?: string | null;
   validUntil?: string | Date | null;
+  maxUsesPerUser?: number;
+  weeklyRules?: Array<{ weekday: string; startTime?: string | null; endTime?: string | null }>;
+  usedByUsers?: Array<{ usedCount: number; status?: string; usedAt?: string | Date | null }>;
+  store?: {
+    id: string;
+    couponStartTime?: string | null;
+    couponEndTime?: string | null;
+    couponWeeklyRules?: Array<{ weekday: string; startTime?: string | null; endTime?: string | null }>;
+    couponSpecialDates?: Array<{ date: string | Date; startTime?: string | null; endTime?: string | null }>;
+  };
 };
 
 type CouponsApiResponse = {
@@ -141,6 +152,10 @@ export default function StoresScreen() {
       qs.append('isValid', 'true');
       qs.append('includeStore', 'true');
       qs.append('includeTimeConfig', 'true');
+      if (user?.id) {
+        qs.append('includeUsage', 'true');
+        qs.append('userId', user.id);
+      }
 
       const response = await apiClient.get<CouponsApiResponse | StoreCouponListItem[]>(`/api/coupons?${qs.toString()}`);
 
@@ -162,6 +177,69 @@ export default function StoresScreen() {
     } finally {
       setCouponsLoadingStoreId((prev) => (prev === storeId ? null : prev));
     }
+  };
+
+  const handleUseInlineCoupon = (storeId: string, coupon: StoreCouponListItem) => {
+    if (!user?.id) {
+      Alert.alert('ログインが必要です', 'クーポンを利用するにはログインしてください');
+      return;
+    }
+
+    const availability = getCouponAvailability({
+      couponWeeklyRules: (coupon.weeklyRules as any) ?? [],
+      storeWeeklyRules: (coupon.store?.couponWeeklyRules as any) ?? [],
+      storeSpecialDates: (coupon.store?.couponSpecialDates as any) ?? [],
+      storeDefaultStartTime: coupon.store?.couponStartTime ?? null,
+      storeDefaultEndTime: coupon.store?.couponEndTime ?? null,
+    });
+
+    const usedCount = Array.isArray(coupon.usedByUsers) && coupon.usedByUsers.length > 0 ? coupon.usedByUsers[0].usedCount : 0;
+    const maxUsesPerUser = typeof coupon.maxUsesPerUser === 'number' ? coupon.maxUsesPerUser : null;
+    const isUnlimited = maxUsesPerUser === -1;
+    const remainingUses = maxUsesPerUser === null || isUnlimited ? null : Math.max(0, maxUsesPerUser - usedCount);
+
+    if (remainingUses !== null && remainingUses <= 0) {
+      Alert.alert('利用できません', 'このクーポンは利用可能回数の上限に達しています');
+      return;
+    }
+
+    if (!availability.isAvailable) {
+      Alert.alert('利用できません', availability.message || '現在は利用できません');
+      return;
+    }
+
+    Alert.alert(
+      'クーポンを使用',
+      `「${coupon.title}」を使用しますか?\n\n店舗で学生証を提示してください。`,
+      [
+        { text: 'キャンセル', style: 'cancel' },
+        {
+          text: '使用する',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              const res = await apiClient.post<any>(`/api/coupons/${coupon.id}/use`, {
+                userId: user.id,
+              });
+
+              if (!res.success) {
+                Alert.alert('エラー', res.error || 'クーポンの使用に失敗しました');
+                return;
+              }
+
+              if (res.data?.success) {
+                console.log('✅ クーポンを使用しました', { couponId: coupon.id, title: coupon.title });
+                Alert.alert('成功', res.data?.message || 'クーポンを使用しました');
+                await fetchStoreCoupons(storeId);
+                return;
+              }
+
+              Alert.alert('エラー', res.data?.error || 'クーポンの使用に失敗しました');
+            })();
+          },
+        },
+      ]
+    );
   };
 
   const toggleStoreCoupons = async (storeId: string) => {
@@ -333,19 +411,63 @@ export default function StoresScreen() {
             <Text style={styles.inlineCouponsEmptyText}>有効なクーポンがありません</Text>
           ) : (
             coupons.map((c) => (
-              <View key={String(c.id)} style={styles.inlineCouponItem}>
-                <Text style={styles.inlineCouponTitleText} numberOfLines={1} ellipsizeMode="tail">
-                  🎫 {c.title}
-                </Text>
-                {!!c.description && (
-                  <Text style={styles.inlineCouponDescText} numberOfLines={2} ellipsizeMode="tail">
-                    {c.description}
-                  </Text>
-                )}
-                <Text style={styles.inlineCouponMetaText}>
-                  期限: {c.validUntil ? new Date(c.validUntil).toLocaleDateString('ja-JP') : '無期限'}
-                </Text>
-              </View>
+              (() => {
+                const availability = getCouponAvailability({
+                  couponWeeklyRules: (c.weeklyRules as any) ?? [],
+                  storeWeeklyRules: (c.store?.couponWeeklyRules as any) ?? [],
+                  storeSpecialDates: (c.store?.couponSpecialDates as any) ?? [],
+                  storeDefaultStartTime: c.store?.couponStartTime ?? null,
+                  storeDefaultEndTime: c.store?.couponEndTime ?? null,
+                });
+
+                const windowInfo = getCouponAvailabilityWindowForToday({
+                  couponWeeklyRules: (c.weeklyRules as any) ?? [],
+                  storeWeeklyRules: (c.store?.couponWeeklyRules as any) ?? [],
+                  storeSpecialDates: (c.store?.couponSpecialDates as any) ?? [],
+                  storeDefaultStartTime: c.store?.couponStartTime ?? null,
+                  storeDefaultEndTime: c.store?.couponEndTime ?? null,
+                });
+
+                const usedCount = Array.isArray(c.usedByUsers) && c.usedByUsers.length > 0 ? c.usedByUsers[0].usedCount : 0;
+                const maxUsesPerUser = typeof c.maxUsesPerUser === 'number' ? c.maxUsesPerUser : null;
+                const isUnlimited = maxUsesPerUser === -1;
+                const remainingUses = maxUsesPerUser === null || isUnlimited ? null : Math.max(0, maxUsesPerUser - usedCount);
+                const canUse = !!user?.id && availability.isAvailable && (remainingUses === null || remainingUses > 0);
+
+                return (
+                  <Pressable
+                    key={String(c.id)}
+                    style={[styles.inlineCouponItem, !canUse && styles.inlineCouponItemDisabled]}
+                    onPress={(e) => {
+                      (e as any)?.stopPropagation?.();
+                      handleUseInlineCoupon(storeId, c);
+                    }}
+                  >
+                    <Text style={styles.inlineCouponTitleText} numberOfLines={1} ellipsizeMode="tail">
+                      🎫 {c.title}
+                    </Text>
+                    {!!c.description && (
+                      <Text style={styles.inlineCouponDescText} numberOfLines={2} ellipsizeMode="tail">
+                        {c.description}
+                      </Text>
+                    )}
+                    <Text style={styles.inlineCouponMetaText}>
+                      期限: {c.validUntil ? new Date(c.validUntil).toLocaleDateString('ja-JP') : '無期限'}
+                    </Text>
+                    <Text style={styles.inlineCouponMetaText}>利用可能時間: {windowInfo.windowText}</Text>
+                    <Text style={styles.inlineCouponMetaText}>
+                      {isUnlimited
+                        ? '利用回数: 制限なし'
+                        : maxUsesPerUser === null
+                          ? ''
+                          : `残り利用回数: ${remainingUses ?? 0}回`}
+                    </Text>
+                    {!availability.isAvailable && (
+                      <Text style={styles.inlineCouponsErrorText}>{availability.message || '利用可能時間外'}</Text>
+                    )}
+                  </Pressable>
+                );
+              })()
             ))
           )}
         </View>
@@ -529,6 +651,7 @@ export default function StoresScreen() {
                   onPress={async () => {
                     await logout();
                     closeAccount();
+                    router.replace('/(auth)/welcome');
                   }}
                 >
                   <Text style={[styles.accountActionText, styles.accountLogoutText]}>ログアウト</Text>
@@ -1106,6 +1229,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e2e8f0',
     marginBottom: 10,
+  },
+  inlineCouponItemDisabled: {
+    opacity: 0.7,
   },
   inlineCouponTitleText: {
     fontSize: 14,

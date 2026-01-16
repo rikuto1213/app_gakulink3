@@ -11,6 +11,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useFocusEffect } from '@react-navigation/native';
 import apiClient from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import StoreAccountSidebar from '@/components/StoreAccountSidebar';
@@ -30,15 +31,30 @@ export default function StoreDashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
 
+  const isFetchingRef = React.useRef(false);
+
   useEffect(() => {
     // storeUser が復元されるタイミングでも再取得できるようにする
     fetchStats();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeUser?.storeId]);
 
+  // タブ切り替え/画面復帰時に統計を更新（作成/編集後に数がズレる問題の対策）
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchStats();
+      return () => {};
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [storeUser?.storeId])
+  );
+
   const fetchStats = async () => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+
     if (!storeUser?.storeId) {
       setIsLoading(false);
+      isFetchingRef.current = false;
       return;
     }
 
@@ -74,6 +90,7 @@ export default function StoreDashboardScreen() {
       console.error('Stats fetch error:', error);
     } finally {
       setIsLoading(false);
+      isFetchingRef.current = false;
     }
   };
 
@@ -116,7 +133,9 @@ export default function StoreDashboardScreen() {
         <View style={styles.header}>
           <View style={styles.headerRow}>
             <View style={styles.headerText}>
-              <Text style={styles.headerTitle}>📊 ダッシュボード</Text>
+              <Text style={styles.headerTitle}>
+                📊 {storeUser?.storeName ? `${storeUser.storeName}様 ダッシュボード` : 'ダッシュボード'}
+              </Text>
               <Text style={styles.headerSubtitle}>店舗の利用状況を確認</Text>
             </View>
 
@@ -185,15 +204,22 @@ export default function StoreDashboardScreen() {
 
             <TouchableOpacity
               style={styles.actionCard}
-              onPress={() => router.push('/(store)/edit-store')}
+              onPress={() => router.push('/(store)/store-ad')}
+              accessibilityRole="button"
+              accessibilityLabel="広告作成"
             >
-              <Text style={styles.actionIcon}>⚙️</Text>
-              <Text style={styles.actionText}>店舗情報編集</Text>
+              <Text style={styles.actionIcon}>📣</Text>
+              <Text style={styles.actionText}>広告作成</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.actionCard}>
-              <Text style={styles.actionIcon}>📈</Text>
-              <Text style={styles.actionText}>詳細分析</Text>
+            <TouchableOpacity
+              style={styles.actionCard}
+              onPress={() => router.push('/(store)/ads')}
+              accessibilityRole="button"
+              accessibilityLabel="広告編集"
+            >
+              <Text style={styles.actionIcon}>🛠️</Text>
+              <Text style={styles.actionText}>広告編集</Text>
             </TouchableOpacity>
           </View>
         </View>

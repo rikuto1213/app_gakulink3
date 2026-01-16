@@ -33,7 +33,7 @@ export default function UserLoginScreen() {
       await loginUser(email, password);
       router.replace('/(user)/stores');
     } catch (error) {
-      Alert.alert('エラー', 'ログインに失敗しました');
+      Alert.alert('エラー', 'メールアドレスまたはパスワードが正しくありません');
     }
   };
 

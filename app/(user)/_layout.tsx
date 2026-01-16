@@ -16,7 +16,7 @@ export default function UserLayout() {
   const { isAuthenticated, userType, isLoading } = useAuthStore();
 
   if (!isLoading && (!isAuthenticated || userType !== 'user')) {
-    return <Redirect href="/(auth)/user-login" />;
+    return <Redirect href="/(auth)/welcome" />;
   }
 
   return (
@@ -86,13 +86,10 @@ export default function UserLayout() {
         }}
       />
 
-      {/* 一時的に作成したルート。stores内で完結させるためタブからは隠す */}
-      <Tabs.Screen
-        name="store-coupons"
-        options={{
-          href: null,
-        }}
-      />
+      {/* 下記2つの画面はタブバーから明示的に非表示にする */}
+      <Tabs.Screen name="ads" options={{ href: null }} />
+      <Tabs.Screen name="coupons_old" options={{ href: null }} />
+      <Tabs.Screen name="store-coupons" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -10,6 +10,7 @@ import {
   Alert,
   ActivityIndicator,
   RefreshControl,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFavoriteStore } from '@/store/favoriteStore';
@@ -27,6 +28,7 @@ export default function FavoritesScreen() {
   const { favorites, isLoading, error, fetchFavorites, removeFavorite, clearError } = useFavoriteStore();
   const { user } = useAuthStore();
   const [refreshing, setRefreshing] = useState(false);
+  const [imageErrorStoreIds, setImageErrorStoreIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (user?.id) {
@@ -105,7 +107,20 @@ export default function FavoritesScreen() {
       <View style={styles.cardContent}>
         {/* 店舗画像 */}
         <View style={styles.storeImageContainer}>
-          <Text style={styles.storeImage}>{item.image || '🏪'}</Text>
+          {typeof item.image === 'string' &&
+          item.image.startsWith('http') &&
+          !imageErrorStoreIds.has(item.id) ? (
+            <Image
+              source={{ uri: item.image }}
+              style={styles.storePhoto}
+              resizeMode="cover"
+              onError={() =>
+                setImageErrorStoreIds((prev) => new Set(prev).add(item.id))
+              }
+            />
+          ) : (
+            <Text style={styles.storeImage}>{item.image || '🏪'}</Text>
+          )}
         </View>
 
         {/* 店舗情報 */}
@@ -360,6 +375,11 @@ const styles = StyleSheet.create({
   },
   storeImage: {
     fontSize: 40,
+  },
+  storePhoto: {
+    width: 80,
+    height: 80,
+    borderRadius: 12,
   },
   storeInfo: {
     flex: 1,

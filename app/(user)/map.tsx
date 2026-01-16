@@ -198,7 +198,7 @@ export default function MapScreen() {
       )}
 
       {/* 凡例 */}
-      <View style={styles.legend}>
+      <View style={[styles.legend, { top: overlayHeaderHeight + 12 }]}> 
         <View style={styles.legendItem}>
           <View style={styles.legendMarker}>
             <Text style={styles.legendIcon}>🏪</Text>
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
   directionButtonText: { color: '#ffffff', fontSize: 14, fontWeight: 'bold' },
   detailButton: { flex: 1, backgroundColor: '#f1f5f9', paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
   detailButtonText: { color: '#475569', fontSize: 14, fontWeight: 'bold' },
-  legend: { position: 'absolute', bottom: 20, left: 20, backgroundColor: 'rgba(255, 255, 255, 0.95)', borderRadius: 12, padding: 12, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 4, elevation: 3 },
+  legend: { position: 'absolute', left: 20, backgroundColor: 'rgba(255, 255, 255, 0.95)', borderRadius: 12, padding: 12, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 4, elevation: 3 },
   legendItem: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   legendMarker: { backgroundColor: '#ffffff', borderRadius: 12, padding: 4, borderWidth: 2, borderColor: '#7087ed', marginRight: 8 },
   legendMarkerStudent: { borderColor: '#fbbf24', backgroundColor: '#fef3c7' },

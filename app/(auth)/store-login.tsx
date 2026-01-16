@@ -10,6 +10,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '@/store/authStore';
@@ -34,7 +35,7 @@ export default function StoreLoginScreen() {
         { text: 'OK', onPress: () => router.replace('/(store)/dashboard') }
       ]);
     } catch (error: any) {
-      Alert.alert('エラー', error?.message || 'ログインに失敗しました');
+      Alert.alert('エラー', 'メールアドレスまたはパスワードが正しくありません');
     } finally {
       setLoading(false);
     }
@@ -45,101 +46,106 @@ export default function StoreLoginScreen() {
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}
+        keyboardVerticalOffset={24}
       >
-        <View style={styles.content}>
-          {/* ヘッダー */}
-          <View style={styles.header}>
-            <TouchableOpacity
-              onPress={() => router.back()}
-              style={styles.backButton}
-            >
-              <Text style={styles.backButtonText}>← 戻る</Text>
-            </TouchableOpacity>
-            
-            <View style={styles.iconContainer}>
-              <Text style={styles.icon}>🏪</Text>
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.content}>
+            {/* ヘッダー */}
+            <View style={styles.header}>
+              <TouchableOpacity
+                onPress={() => router.back()}
+                style={styles.backButton}
+              >
+                <Text style={styles.backButtonText}>← 戻る</Text>
+              </TouchableOpacity>
+              <View style={styles.iconContainer}>
+                <Text style={styles.icon}>🏪</Text>
+              </View>
+              <Text style={styles.title}>店舗様ログイン</Text>
+              <Text style={styles.subtitle}>クーポン管理画面へアクセス</Text>
             </View>
-            
-            <Text style={styles.title}>店舗様ログイン</Text>
-            <Text style={styles.subtitle}>クーポン管理画面へアクセス</Text>
+
+            {/* フォーム */}
+            <View style={styles.form}>
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>店舗メールアドレス</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="store@example.com"
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>パスワード</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="パスワードを入力"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoComplete="off"
+                />
+              </View>
+
+              <TouchableOpacity style={styles.forgotPassword}>
+                <Text style={styles.forgotPasswordText}>
+                  パスワードをお忘れですか?
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.loginButton, loading && styles.loginButtonDisabled]}
+                onPress={handleLogin}
+                disabled={loading}
+              >
+                <Text style={styles.loginButtonText}>
+                  {loading ? 'ログイン中...' : 'ログイン'}
+                </Text>
+              </TouchableOpacity>
+
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>または</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <TouchableOpacity
+                style={styles.registerButton}
+                onPress={() => router.push('/(auth)/store-register')}
+              >
+                <Text style={styles.registerButtonText}>
+                  店舗の新規登録はこちら
+                </Text>
+              </TouchableOpacity>
+
+              {/* 店舗向けメリット表示 */}
+              <View style={styles.benefitsContainer}>
+                <Text style={styles.benefitsTitle}>gakulinkで集客アップ!</Text>
+                <View style={styles.benefit}>
+                  <Text style={styles.benefitIcon}>📈</Text>
+                  <Text style={styles.benefitText}>学生をターゲットに集客</Text>
+                </View>
+                <View style={styles.benefit}>
+                  <Text style={styles.benefitIcon}>🎫</Text>
+                  <Text style={styles.benefitText}>簡単クーポン作成・管理</Text>
+                </View>
+                <View style={styles.benefit}>
+                  <Text style={styles.benefitIcon}>📊</Text>
+                  <Text style={styles.benefitText}>利用状況を分析</Text>
+                </View>
+              </View>
+            </View>
           </View>
-
-          {/* フォーム */}
-          <View style={styles.form}>
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>店舗メールアドレス</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="store@example.com"
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoComplete="email"
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>パスワード</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="パスワードを入力"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                autoCapitalize="none"
-              />
-            </View>
-
-            <TouchableOpacity style={styles.forgotPassword}>
-              <Text style={styles.forgotPasswordText}>
-                パスワードをお忘れですか?
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.loginButton, loading && styles.loginButtonDisabled]}
-              onPress={handleLogin}
-              disabled={loading}
-            >
-              <Text style={styles.loginButtonText}>
-                {loading ? 'ログイン中...' : 'ログイン'}
-              </Text>
-            </TouchableOpacity>
-
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>または</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            <TouchableOpacity
-              style={styles.registerButton}
-              onPress={() => router.push('/(auth)/store-register')}
-            >
-              <Text style={styles.registerButtonText}>
-                店舗の新規登録はこちら
-              </Text>
-            </TouchableOpacity>
-
-            {/* 店舗向けメリット表示 */}
-            <View style={styles.benefitsContainer}>
-              <Text style={styles.benefitsTitle}>gakulinkで集客アップ!</Text>
-              <View style={styles.benefit}>
-                <Text style={styles.benefitIcon}>📈</Text>
-                <Text style={styles.benefitText}>学生をターゲットに集客</Text>
-              </View>
-              <View style={styles.benefit}>
-                <Text style={styles.benefitIcon}>🎫</Text>
-                <Text style={styles.benefitText}>簡単クーポン作成・管理</Text>
-              </View>
-              <View style={styles.benefit}>
-                <Text style={styles.benefitIcon}>📊</Text>
-                <Text style={styles.benefitText}>利用状況を分析</Text>
-              </View>
-            </View>
-          </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

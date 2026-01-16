@@ -67,6 +67,67 @@ export type CouponAvailability = {
   message?: string;
 };
 
+export type CouponAvailabilityWindow = {
+  windowText: string;
+  source: 'special' | 'couponWeeklyRule' | 'storeWeeklyRule' | 'storeDefault' | 'none';
+};
+
+function windowTextFromStartEnd(start: string | null, end: string | null): string {
+  if (start === null && end === null) return '終日';
+  if (!start || !end) return '本日は利用できません';
+  return `${start}〜${end}`;
+}
+
+/**
+ * UI表示用: 「本日の利用可能時間」を文字列で返す（JST基準）。
+ * - 特別日 > クーポン週次ルール > 店舗週次ルール > 店舗デフォルト時間 > いつでも
+ */
+export function getCouponAvailabilityWindowForToday(params: {
+  now?: Date;
+  couponWeeklyRules?: CouponWeeklyRule[];
+  storeWeeklyRules?: CouponWeeklyRule[];
+  storeSpecialDates?: CouponSpecialDate[];
+  storeDefaultStartTime?: string | null;
+  storeDefaultEndTime?: string | null;
+}): CouponAvailabilityWindow {
+  const now = params.now ?? new Date();
+  const { dateKey, weekdayIndex } = getJstParts(now);
+  const weekday = weekdayFromIndex(weekdayIndex);
+
+  const specialDates = params.storeSpecialDates ?? [];
+  const special = findSpecialDateRuleForToday(specialDates, dateKey);
+  if (special) {
+    return {
+      windowText: windowTextFromStartEnd(special.startTime ?? null, special.endTime ?? null),
+      source: 'special',
+    };
+  }
+
+  const couponRule = (params.couponWeeklyRules ?? []).find((r) => r.weekday === weekday) ?? null;
+  if (couponRule) {
+    return {
+      windowText: windowTextFromStartEnd(couponRule.startTime ?? null, couponRule.endTime ?? null),
+      source: 'couponWeeklyRule',
+    };
+  }
+
+  const storeRule = (params.storeWeeklyRules ?? []).find((r) => r.weekday === weekday) ?? null;
+  if (storeRule) {
+    return {
+      windowText: windowTextFromStartEnd(storeRule.startTime ?? null, storeRule.endTime ?? null),
+      source: 'storeWeeklyRule',
+    };
+  }
+
+  const defStart = params.storeDefaultStartTime ?? null;
+  const defEnd = params.storeDefaultEndTime ?? null;
+  if (defStart && defEnd) {
+    return { windowText: `${defStart}〜${defEnd}`, source: 'storeDefault' };
+  }
+
+  return { windowText: 'いつでも', source: 'none' };
+}
+
 export function getCouponAvailability(params: {
   now?: Date;
   // coupon.weeklyRules

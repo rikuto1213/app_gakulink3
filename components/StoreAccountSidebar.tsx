@@ -45,7 +45,7 @@ export default function StoreAccountSidebar({ visible, onClose }: Props) {
   const handleLogout = async () => {
     await logout();
     onClose();
-    router.replace('/(auth)/store-login');
+    router.replace('/(auth)/welcome');
   };
 
   const handleDeleteAccount = async () => {
@@ -68,7 +68,7 @@ export default function StoreAccountSidebar({ visible, onClose }: Props) {
               await logout();
               onClose();
               Alert.alert('完了', res.data?.message || 'アカウントを削除しました', [
-                { text: 'OK', onPress: () => router.replace('/(auth)/store-login') },
+                { text: 'OK', onPress: () => router.replace('/(auth)/welcome') },
               ]);
             } catch (error: any) {
               Alert.alert('エラー', error?.message || 'アカウント削除に失敗しました');
@@ -186,6 +186,9 @@ export default function StoreAccountSidebar({ visible, onClose }: Props) {
               </TouchableOpacity>
               <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(store)/create-coupon')}>
                 <Text style={styles.actionText}>クーポン作成</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(store)/ads')}>
+                <Text style={styles.actionText}>広告編集</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(store)/edit-store')}>
                 <Text style={styles.actionText}>店舗情報編集</Text>

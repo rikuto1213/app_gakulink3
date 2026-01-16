@@ -32,6 +32,19 @@ EXPO_PUBLIC_GOOGLE_MAPS_API_KEY_ANDROID=あなたのAndroid APIキー
 EXPO_PUBLIC_GOOGLE_MAPS_API_KEY_IOS=あなたのiOS APIキー
 ```
 
+### サーバー側（DBのlat/lng補完用：Geocoding API）
+店舗住所（location）から `lat/lng` を自動補完するために、バックエンド（Vercel/Next.js API）で **Geocoding API** を使用します。
+
+- Google Cloud Console で **Geocoding API** を有効化
+- **キー制限**は「HTTP リファラー」ではなく、サーバー用途に合わせて設定（必要ならIP制限など）
+- バックエンドの環境変数に設定（フロントに出さない）
+
+```env
+# gakulink-backend 側（Vercel Environment Variables）
+GOOGLE_MAPS_SERVER_API_KEY=あなたのサーバー用APIキー
+# 互換: GOOGLE_GEOCODING_API_KEY でも可
+```
+
 ### app.jsonに追加
 ```json
 "android": {

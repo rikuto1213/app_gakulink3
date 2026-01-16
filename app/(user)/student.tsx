@@ -1,19 +1,20 @@
-// app/(user)/student.tsx (API接続版)
-import React, { useState, useEffect } from 'react';
+// app/(user)/student.tsx (StudentDiscount一覧)
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  SafeAreaView,
-  FlatList,
-  Alert,
   ActivityIndicator,
+  FlatList,
+  Image,
+  Linking,
   RefreshControl,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import apiClient from '@/services/api';
-import { useAuthStore } from '@/store/authStore';
-import { getCouponAvailability } from '@/utils/couponAvailability';
+import type { StudentDiscount } from '@/types/coupon';
 import {
   HEADER_MIN_HEIGHT,
   HEADER_PADDING_BOTTOM,
@@ -21,89 +22,52 @@ import {
   HEADER_PADDING_TOP,
 } from '@/constants/layout';
 
-const FILTER_OPTIONS = ['すべて', '未使用', '使用済み'];
-
-type CouponUsedByUser = {
-  id: number;
-  status: string;
-  usedCount: number;
-  usedAt?: string | Date | null;
-};
-
-type CouponListItem = {
-  id: number;
-  title: string;
-  description?: string | null;
-  validUntil?: string | Date | null;
-  maxUsesPerUser: number;
-  weeklyRules?: Array<{ weekday: string; startTime?: string | null; endTime?: string | null }>;
-  store?: {
-    id: string;
-    name: string;
-    category: string;
-    location: string;
-    couponStartTime?: string | null;
-    couponEndTime?: string | null;
-    couponWeeklyRules?: Array<{ weekday: string; startTime?: string | null; endTime?: string | null }>;
-    couponSpecialDates?: Array<{ date: string | Date; startTime?: string | null; endTime?: string | null }>;
-  };
-  usedByUsers?: CouponUsedByUser[];
-};
-
-type CouponsApiResponse = {
-  success: boolean;
-  coupons: CouponListItem[];
-  error?: string;
+type StudentDiscountsResponse = {
+  discounts: StudentDiscount[];
+  total: number;
 };
 
 export default function StudentScreen() {
-  const [selectedFilter, setSelectedFilter] = useState('すべて');
-  const [coupons, setCoupons] = useState<CouponListItem[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>('すべて');
+  const [chainQuery, setChainQuery] = useState<string>('');
+  const [discounts, setDiscounts] = useState<StudentDiscount[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { user } = useAuthStore();
-
   // 初回読み込み
   useEffect(() => {
-    fetchCoupons();
+    fetchDiscounts();
   }, []);
 
-  // クーポン取得
-  const fetchCoupons = async () => {
+  const fetchDiscounts = async () => {
     try {
       setError(null);
 
       const qs = new URLSearchParams();
-      qs.append('isValid', 'true');
-      qs.append('includeStore', 'true');
-      qs.append('includeTimeConfig', 'true');
-      if (user?.id) {
-        qs.append('includeUsage', 'true');
-        qs.append('userId', user.id);
+      if (selectedCategory !== 'すべて') {
+        qs.append('category', selectedCategory);
+      }
+      if (chainQuery.trim().length > 0) {
+        qs.append('chain', chainQuery.trim());
       }
 
-      const response = await apiClient.get<CouponsApiResponse>(`/api/coupons?${qs.toString()}`);
+      const url = qs.toString().length > 0 ? `/api/student-discounts?${qs.toString()}` : '/api/student-discounts';
+      const response = await apiClient.get<StudentDiscountsResponse>(url);
 
       if (!response.success) {
         setError(response.error || '取得に失敗しました');
-        setCoupons([]);
+        setDiscounts([]);
         return;
       }
 
-      const body: any = response.data;
-      const list: CouponListItem[] = Array.isArray(body)
-        ? body
-        : Array.isArray(body?.coupons)
-          ? body.coupons
-          : [];
-
-      setCoupons(list);
+      const body = response.data;
+      const list = Array.isArray(body?.discounts) ? body.discounts : [];
+      setDiscounts(list);
     } catch (error: any) {
-      console.error('Fetch coupons error:', error);
-      setError('クーポンの取得に失敗しました');
-      setCoupons([]);
+      console.error('Fetch student discounts error:', error);
+      setError('学割情報の取得に失敗しました');
+      setDiscounts([]);
     } finally {
       setIsLoading(false);
     }
@@ -112,150 +76,76 @@ export default function StudentScreen() {
   // リフレッシュ
   const onRefresh = async () => {
     setRefreshing(true);
-    await fetchCoupons();
+    await fetchDiscounts();
     setRefreshing(false);
   };
 
-  // フィルタリング
-  const filteredCoupons = (coupons || []).filter((coupon) => {
-    const isUsed = Array.isArray(coupon.usedByUsers) && coupon.usedByUsers.length > 0;
-    if (selectedFilter === '未使用') return !isUsed;
-    if (selectedFilter === '使用済み') return isUsed;
-    return true;
-  });
-
-  // クーポン使用
-  const handleUseCoupon = (coupon: CouponListItem) => {
-    if (!user?.id) {
-      Alert.alert('ログインが必要です', 'クーポンを利用するにはログインしてください');
-      return;
+  const categories = useMemo(() => {
+    const unique = new Set<string>();
+    for (const d of discounts) {
+      if (typeof d.category === 'string' && d.category.trim().length > 0) {
+        unique.add(d.category.trim());
+      }
     }
+    return ['すべて', ...Array.from(unique).sort((a, b) => a.localeCompare(b, 'ja'))];
+  }, [discounts]);
 
-    const availability = getCouponAvailability({
-      couponWeeklyRules: (coupon.weeklyRules as any) ?? [],
-      storeWeeklyRules: (coupon.store?.couponWeeklyRules as any) ?? [],
-      storeSpecialDates: (coupon.store?.couponSpecialDates as any) ?? [],
-      storeDefaultStartTime: coupon.store?.couponStartTime ?? null,
-      storeDefaultEndTime: coupon.store?.couponEndTime ?? null,
-    });
+  useEffect(() => {
+    const id = setTimeout(() => {
+      fetchDiscounts();
+    }, 300);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCategory, chainQuery]);
 
-    if (!availability.isAvailable) {
-      Alert.alert('利用できません', availability.message || '現在は利用できません');
-      return;
+  const openUrl = async (url: string) => {
+    try {
+      const ok = await Linking.canOpenURL(url);
+      if (!ok) return;
+      await Linking.openURL(url);
+    } catch {
+      // noop
     }
-
-    Alert.alert(
-      'クーポンを使用',
-      `「${coupon.title}」を使用しますか?\n\n店舗で学生証を提示してください。`,
-      [
-        { text: 'キャンセル', style: 'cancel' },
-        {
-          text: '使用する',
-          onPress: async () => {
-            try {
-              const res = await apiClient.post<any>(`/api/coupons/${coupon.id}/use`, {
-                userId: user.id,
-              });
-
-              if (!res.success) {
-                Alert.alert('エラー', res.error || 'クーポンの使用に失敗しました');
-                return;
-              }
-
-              if (res.data?.success) {
-                Alert.alert('成功', res.data?.message || 'クーポンを使用しました!');
-                fetchCoupons();
-                return;
-              }
-
-              Alert.alert('エラー', res.data?.error || 'クーポンの使用に失敗しました');
-            } catch (error: any) {
-              Alert.alert('エラー', error?.message || 'クーポンの使用に失敗しました');
-            }
-          },
-        },
-      ]
-    );
   };
 
-  const renderCouponCard = ({ item }: { item: CouponListItem }) => {
-    const isUsed = Array.isArray(item.usedByUsers) && item.usedByUsers.length > 0;
-    const availability = getCouponAvailability({
-      couponWeeklyRules: (item.weeklyRules as any) ?? [],
-      storeWeeklyRules: (item.store?.couponWeeklyRules as any) ?? [],
-      storeSpecialDates: (item.store?.couponSpecialDates as any) ?? [],
-      storeDefaultStartTime: item.store?.couponStartTime ?? null,
-      storeDefaultEndTime: item.store?.couponEndTime ?? null,
-    });
+  const renderDiscountCard = ({ item }: { item: StudentDiscount }) => {
+    const hasLogo = typeof item.logoUrl === 'string' && item.logoUrl.trim().length > 0;
+    const hasUrl = typeof item.url === 'string' && item.url.trim().length > 0;
 
     return (
-    <View style={[styles.couponCard, isUsed && styles.couponCardUsed]}>
-      {isUsed && (
-        <View style={styles.usedBadge}>
-          <Text style={styles.usedBadgeText}>使用済み</Text>
-        </View>
-      )}
-
-      {/* 店舗情報 */}
-      <View style={styles.storeInfo}>
-        <View style={styles.storeHeader}>
-          <Text style={styles.storeName}>{item.store?.name || '店舗'}</Text>
-        </View>
-        <Text style={styles.storeCategory}>{item.store?.category || ''}</Text>
-      </View>
-
-      {/* クーポン情報 */}
-      <View style={styles.couponContent}>
-        <View style={styles.discountBadge}>
-          <Text style={styles.studentIcon}>🎓</Text>
-          <Text style={styles.discountText}>{item.title}</Text>
-        </View>
-
-        {!!item.description && <Text style={styles.couponDescription}>{item.description}</Text>}
-
-        {/* 利用条件 */}
-        <View style={styles.conditions}>
-          {item.validUntil && (
-            <View style={styles.conditionItem}>
-              <Text style={styles.conditionIcon}>📅</Text>
-              <Text style={styles.conditionText}>
-                {new Date(item.validUntil).toLocaleDateString()}まで
-              </Text>
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          {hasLogo ? (
+            <Image source={{ uri: item.logoUrl! }} style={styles.logo} />
+          ) : (
+            <View style={styles.logoFallback}>
+              <Text style={styles.logoFallbackText}>🎓</Text>
             </View>
           )}
-          <View style={styles.conditionItem}>
-            <Text style={styles.conditionIcon}>🔁</Text>
-            <Text style={styles.conditionText}>1人{item.maxUsesPerUser}回まで</Text>
+
+          <View style={styles.cardHeaderText}>
+            <Text style={styles.chainName}>{item.chain}</Text>
+            {!!item.category && <Text style={styles.categoryText}>{item.category}</Text>}
           </View>
-
-          {!availability.isAvailable && (
-            <View style={styles.conditionItem}>
-              <Text style={styles.conditionIcon}>⏰</Text>
-              <Text style={styles.conditionText}>{availability.message || '利用可能時間外'}</Text>
-            </View>
-          )}
         </View>
+
+        {!!item.discount && <Text style={styles.discountText}>{item.discount}</Text>}
+        {!!item.description && <Text style={styles.descriptionText}>{item.description}</Text>}
+
+        {!!item.requirements && (
+          <View style={styles.requirementsBox}>
+            <Text style={styles.requirementsLabel}>利用条件</Text>
+            <Text style={styles.requirementsText}>{item.requirements}</Text>
+          </View>
+        )}
+
+        {hasUrl && (
+          <TouchableOpacity style={styles.linkButton} onPress={() => openUrl(item.url!.trim())}>
+            <Text style={styles.linkButtonText}>公式サイトを開く</Text>
+          </TouchableOpacity>
+        )}
       </View>
-
-      {/* アクションボタン */}
-      {!isUsed ? (
-        <TouchableOpacity
-          style={[
-            styles.useButton,
-            availability.isAvailable ? null : styles.useButtonDisabled,
-          ]}
-          onPress={() => handleUseCoupon(item)}
-          disabled={!availability.isAvailable}
-        >
-          <Text style={styles.useButtonText}>🎫 このクーポンを使う</Text>
-        </TouchableOpacity>
-      ) : (
-        <View style={styles.usedButton}>
-          <Text style={styles.usedButtonText}>✓ 使用済み</Text>
-        </View>
-      )}
-    </View>
-  );
+    );
   };
 
   // エラー表示
@@ -265,7 +155,7 @@ export default function StudentScreen() {
         <View style={styles.errorContainer}>
           <Text style={styles.errorIcon}>⚠️</Text>
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={fetchCoupons}>
+          <TouchableOpacity style={styles.retryButton} onPress={fetchDiscounts}>
             <Text style={styles.retryButtonText}>再試行</Text>
           </TouchableOpacity>
         </View>
@@ -278,42 +168,66 @@ export default function StudentScreen() {
       {/* ヘッダー */}
       <View style={styles.header}>
         <View style={styles.headerTop}>
-          <Text style={styles.headerTitle}>🎓 学割クーポン</Text>
+          <Text style={styles.headerTitle}>🎓 学割情報</Text>
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>{filteredCoupons.length}件</Text>
+            <Text style={styles.badgeText}>{discounts.length}件</Text>
           </View>
         </View>
-        <Text style={styles.headerSubtitle}>学生限定のお得なクーポン</Text>
+        <Text style={styles.headerSubtitle}>チェーン別の学生向け割引情報</Text>
       </View>
 
-      {/* フィルター */}
+      {/* 検索 */}
+      <View style={styles.searchContainer}>
+        <Text style={styles.searchLabel}>チェーン検索</Text>
+        <View style={styles.searchBar}>
+          <Text style={styles.searchIcon}>🔎</Text>
+          <TextInput
+            value={chainQuery}
+            onChangeText={setChainQuery}
+            placeholder="例: マクドナルド"
+            placeholderTextColor="#94a3b8"
+            style={styles.searchInput}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+          />
+          {chainQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setChainQuery('')} style={styles.clearButton}>
+              <Text style={styles.clearIcon}>✕</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+
+      {/* カテゴリ */}
       <View style={styles.filterContainer}>
-        {FILTER_OPTIONS.map((option) => (
-          <TouchableOpacity
-            key={option}
-            style={[
-              styles.filterButton,
-              selectedFilter === option && styles.filterButtonActive,
-            ]}
-            onPress={() => setSelectedFilter(option)}
-          >
-            <Text
-              style={[
-                styles.filterButtonText,
-                selectedFilter === option && styles.filterButtonTextActive,
-              ]}
-            >
-              {option}
-            </Text>
-          </TouchableOpacity>
-        ))}
+        <FlatList
+          data={categories}
+          keyExtractor={(v) => v}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterListContent}
+          renderItem={({ item }) => {
+            const active = selectedCategory === item;
+            return (
+              <TouchableOpacity
+                onPress={() => setSelectedCategory(item)}
+                style={[styles.filterChip, active && styles.filterChipActive]}
+              >
+                <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                  {item}
+                </Text>
+              </TouchableOpacity>
+            );
+          }}
+        />
       </View>
 
       {/* 注意事項バナー */}
       <View style={styles.noticeBanner}>
         <Text style={styles.noticeIcon}>ℹ️</Text>
         <Text style={styles.noticeText}>
-          クーポン利用時は学生証の提示が必要です
+          学割の利用条件は各チェーンの案内をご確認ください
         </Text>
       </View>
 
@@ -324,11 +238,11 @@ export default function StudentScreen() {
           <Text style={styles.loadingText}>読み込み中...</Text>
         </View>
       ) : (
-        /* クーポンリスト */
+        /* 学割情報リスト */
         <FlatList
-          data={filteredCoupons}
-          renderItem={renderCouponCard}
-          keyExtractor={(item) => item.id.toString()}
+          data={discounts}
+          renderItem={renderDiscountCard}
+          keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.listContent}
           refreshControl={
             <RefreshControl
@@ -339,10 +253,10 @@ export default function StudentScreen() {
           }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyIcon}>🎫</Text>
-              <Text style={styles.emptyText}>クーポンがありません</Text>
+              <Text style={styles.emptyIcon}>🎓</Text>
+              <Text style={styles.emptyText}>学割情報がありません</Text>
               <Text style={styles.emptySubtext}>
-                フィルターを変更してみてください
+                検索条件を変更してみてください
               </Text>
             </View>
           }
@@ -393,30 +307,73 @@ const styles = StyleSheet.create({
     color: '#92400e',
   },
   filterContainer: {
-    flexDirection: 'row',
     backgroundColor: '#ffffff',
-    padding: 16,
-    gap: 8,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
   },
-  filterButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
+  filterListContent: {
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
     backgroundColor: '#f1f5f9',
-    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
-  filterButtonActive: {
+  filterChipActive: {
     backgroundColor: '#fbbf24',
+    borderColor: '#f59e0b',
   },
-  filterButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#64748b',
+  filterChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
   },
-  filterButtonTextActive: {
+  filterChipTextActive: {
     color: '#ffffff',
+  },
+  searchContainer: {
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 12,
+  },
+  searchLabel: {
+    fontSize: 12,
+    color: '#64748b',
+    marginBottom: 8,
+    fontWeight: '600',
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  searchIcon: {
+    fontSize: 16,
+    marginRight: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#0f172a',
+  },
+  clearButton: {
+    paddingLeft: 8,
+    paddingVertical: 4,
+  },
+  clearIcon: {
+    fontSize: 14,
+    color: '#64748b',
   },
   noticeBanner: {
     flexDirection: 'row',
@@ -477,140 +434,106 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 16,
   },
-  couponCard: {
+  card: {
     backgroundColor: '#ffffff',
     borderRadius: 16,
     marginBottom: 16,
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
     elevation: 3,
-    borderWidth: 2,
-    borderColor: '#fbbf24',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
-  couponCardUsed: {
-    opacity: 0.6,
-    borderColor: '#cbd5e0',
-  },
-  usedBadge: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    backgroundColor: '#94a3b8',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-    zIndex: 1,
-  },
-  usedBadgeText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  storeInfo: {
-    backgroundColor: '#fef3c7',
-    padding: 12,
-    borderBottomWidth: 2,
-    borderBottomColor: '#fbbf24',
-  },
-  storeHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  storeName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#92400e',
-  },
-  distance: {
-    fontSize: 12,
-    color: '#92400e',
-  },
-  storeCategory: {
-    fontSize: 13,
-    color: '#92400e',
-    fontWeight: '600',
-  },
-  couponContent: {
-    padding: 16,
-  },
-  discountBadge: {
+  cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    padding: 14,
     backgroundColor: '#fef3c7',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    alignSelf: 'flex-start',
-    marginBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#fcd34d',
+    gap: 12,
   },
-  studentIcon: {
+  logo: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: '#ffffff',
+  },
+  logoFallback: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoFallbackText: {
     fontSize: 20,
-    marginRight: 6,
+  },
+  cardHeaderText: {
+    flex: 1,
+  },
+  chainName: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#1f2937',
+  },
+  categoryText: {
+    marginTop: 2,
+    fontSize: 12,
+    color: '#92400e',
+    fontWeight: '700',
   },
   discountText: {
-    fontSize: 18,
-    fontWeight: 'bold',
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    fontSize: 15,
+    fontWeight: '800',
     color: '#92400e',
   },
-  couponTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1a202c',
-    marginBottom: 6,
-  },
-  couponDescription: {
-    fontSize: 14,
-    color: '#64748b',
-    lineHeight: 20,
-    marginBottom: 12,
-  },
-  conditions: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  conditionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  conditionIcon: {
-    fontSize: 14,
-    marginRight: 4,
-  },
-  conditionText: {
+  descriptionText: {
+    paddingHorizontal: 14,
+    paddingTop: 8,
     fontSize: 13,
     color: '#475569',
+    lineHeight: 18,
   },
-  useButton: {
+  requirementsBox: {
+    marginTop: 12,
+    marginHorizontal: 14,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  requirementsLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#334155',
+    marginBottom: 6,
+  },
+  requirementsText: {
+    fontSize: 13,
+    color: '#334155',
+    lineHeight: 18,
+  },
+  linkButton: {
+    marginTop: 12,
+    marginHorizontal: 14,
+    marginBottom: 14,
     backgroundColor: '#fbbf24',
-    paddingVertical: 14,
+    borderRadius: 12,
+    paddingVertical: 12,
     alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: '#f59e0b',
   },
-  useButtonText: {
+  linkButtonText: {
     color: '#ffffff',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  useButtonDisabled: {
-    backgroundColor: '#94a3b8',
-  },
-  usedButton: {
-    backgroundColor: '#f1f5f9',
-    paddingVertical: 14,
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
-  },
-  usedButtonText: {
-    color: '#94a3b8',
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontSize: 14,
+    fontWeight: '800',
   },
   emptyContainer: {
     alignItems: 'center',

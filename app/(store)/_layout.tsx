@@ -17,7 +17,7 @@ export default function StoreLayout() {
 
   // 未ログイン/種別違いの場合は店舗ログインへ（ログアウト時の画面残り対策）
   if (!isLoading && (!isAuthenticated || userType !== 'store')) {
-    return <Redirect href="/(auth)/store-login" />;
+    return <Redirect href="/(auth)/welcome" />;
   }
 
   return (
@@ -65,6 +65,38 @@ export default function StoreLayout() {
           ),
           tabBarLabel: () => null,
           href: null, // タブに表示しないが画面として存在
+        }}
+      />
+
+      <Tabs.Screen
+        name="create-advertisement"
+        options={{
+          title: '広告作成',
+          href: null,
+        }}
+      />
+
+      <Tabs.Screen
+        name="store-ad"
+        options={{
+          title: '広告作成',
+          href: null,
+        }}
+      />
+
+      <Tabs.Screen
+        name="ads"
+        options={{
+          title: '広告編集',
+          href: null,
+        }}
+      />
+
+      <Tabs.Screen
+        name="ads/[adId]"
+        options={{
+          title: '広告編集',
+          href: null,
         }}
       />
 
