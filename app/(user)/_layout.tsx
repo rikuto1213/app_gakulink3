@@ -91,6 +91,27 @@ export default function UserLayout() {
           tabBarLabel: () => null,
         }}
       />
+      <Tabs.Screen
+        name="ads"
+        options={{
+          title: '広告',
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="coupons_old"
+        options={{
+          title: 'クーポン旧',
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="store-coupons"
+        options={{
+          title: '店舗クーポン',
+          href: null,
+        }}
+      />
 
     </Tabs>
   );
