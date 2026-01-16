@@ -41,10 +41,7 @@ export default function WelcomeScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* フッター */}
-          <Text style={styles.footer}>
-            お得なクーポンで賢く節約!
-          </Text>
+          {/* フッターはダッシュボード／クーポン／求人のみ表示するため削除 */}
         </View>
       </View>
     </SafeAreaView>
@@ -129,10 +126,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-  footer: {
-    textAlign: 'center',
-    color: '#ffffff',
-    fontSize: 14,
-    opacity: 0.8,
-  },
+  // footer: removed — displayed only on dashboard/coupons/jobs
 });

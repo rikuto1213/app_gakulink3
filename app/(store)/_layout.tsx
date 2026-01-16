@@ -76,27 +76,15 @@ export default function StoreLayout() {
         }}
       />
 
-      <Tabs.Screen
-        name="store-ad"
-        options={{
-          title: '広告作成',
-          href: null,
-        }}
-      />
 
       <Tabs.Screen
-        name="ads"
+        name="jobs"
         options={{
-          title: '広告編集',
-          href: null,
-        }}
-      />
-
-      <Tabs.Screen
-        name="ads/[adId]"
-        options={{
-          title: '広告編集',
-          href: null,
+          title: '求人',
+          tabBarIcon: ({ focused }) => (
+            <TabIcon icon="💼" label="求人" focused={focused} />
+          ),
+          tabBarLabel: () => null,
         }}
       />
 

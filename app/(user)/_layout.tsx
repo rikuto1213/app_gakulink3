@@ -23,6 +23,8 @@ export default function UserLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarShowLabel: false,
+       
         tabBarStyle: {
           backgroundColor: '#ffffff',
           borderTopWidth: 1,
@@ -30,6 +32,8 @@ export default function UserLayout() {
           height: 85,
           paddingBottom: 25,
           paddingTop: 10,
+          flexDirection: 'row',
+          justifyContent: 'space-around',
         },
         tabBarActiveTintColor: '#667eea',
         tabBarInactiveTintColor: '#94a3b8',
@@ -79,17 +83,15 @@ export default function UserLayout() {
         name="jobs"
         options={{
           title: '求人',
-          tabBarIcon: ({ focused }) => (
-            <TabIcon icon="💼" label="求人" focused={focused} />
-          ),
+          tabBarIcon: ({ focused }) => {
+            return (
+              <TabIcon icon="💼" label="求人" focused={focused} />
+            );
+          },
           tabBarLabel: () => null,
         }}
       />
 
-      {/* 下記2つの画面はタブバーから明示的に非表示にする */}
-      <Tabs.Screen name="ads" options={{ href: null }} />
-      <Tabs.Screen name="coupons_old" options={{ href: null }} />
-      <Tabs.Screen name="store-coupons" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -15,6 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import apiClient from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import StoreAccountSidebar from '@/components/StoreAccountSidebar';
+import Footer from '@/components/Footer';
 
 let storeStatsRouteAvailability: 'unknown' | 'available' | 'missing' = 'unknown';
 let storeStatsRouteMissingAt = 0;
@@ -134,7 +135,7 @@ export default function StoreDashboardScreen() {
           <View style={styles.headerRow}>
             <View style={styles.headerText}>
               <Text style={styles.headerTitle}>
-                📊 {storeUser?.storeName ? `${storeUser.storeName}様 ダッシュボード` : 'ダッシュボード'}
+                📊 {storeUser?.store?.name ? `${storeUser.store.name}様` : 'ダッシュボード'}
               </Text>
               <Text style={styles.headerSubtitle}>店舗の利用状況を確認</Text>
             </View>
@@ -293,6 +294,7 @@ export default function StoreDashboardScreen() {
           </View>
         </View>
       </ScrollView>
+      <Footer />
     </SafeAreaView>
   );
 }

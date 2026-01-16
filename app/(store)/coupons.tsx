@@ -16,6 +16,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import apiClient from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import StoreAccountSidebar from '@/components/StoreAccountSidebar';
+import Footer from '@/components/Footer';
 import {
   HEADER_MIN_HEIGHT,
   HEADER_PADDING_BOTTOM,
@@ -329,6 +330,7 @@ export default function StoreCouponsScreen() {
       >
         <Text style={styles.createButtonText}>+ 新規クーポン作成</Text>
       </TouchableOpacity>
+      <Footer />
     </SafeAreaView>
   );
 }
