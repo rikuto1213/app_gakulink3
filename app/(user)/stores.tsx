@@ -113,21 +113,19 @@ export default function StoresScreen() {
   }, [isAccountOpen, accountAnim]);
 
   const handleToggleFavorite = async (storeId: string, storeName: string) => {
+    if (userType === 'guest') {
+      Alert.alert('ゲストモードでは利用できません', 'お気に入り登録はログイン後にご利用ください');
+      return;
+    }
     if (!user?.id) {
       Alert.alert('ログインが必要です', 'お気に入りに追加するにはログインしてください');
       return;
     }
-    
     try {
       const wasFavorite = isFavorite(storeId);
-
-      // 「アラート」的に見せたいので、処理中はモーダルでブロック
       setFavoriteUpdatingName(storeName);
       setIsFavoriteUpdating(true);
-
       await toggleFavorite(user.id, storeId);
-      
-      // 成功のフィードバック
       Alert.alert(
         wasFavorite ? 'お気に入りから削除しました' : 'お気に入りに追加しました',
         wasFavorite ? `「${storeName}」をお気に入りから削除しました` : `「${storeName}」をお気に入りに追加しました`,

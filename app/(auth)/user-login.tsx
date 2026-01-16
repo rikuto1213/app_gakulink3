@@ -18,7 +18,7 @@ import { useAuthStore } from '@/store/authStore';
 const API_URL = Constants.expoConfig?.extra?.apiUrl || process.env.EXPO_PUBLIC_API_URL || 'https://gakulink-backend.vercel.app';
 
 export default function UserLoginScreen() {
-  const { loginUser, isLoading } = useAuthStore();
+  const { loginUser, loginGuest, isLoading } = useAuthStore();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -112,6 +112,16 @@ export default function UserLoginScreen() {
               <Text style={styles.registerButtonText}>
                 新規登録はこちら
               </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.registerButton, { marginTop: 8, borderColor: '#a0aec0' }]}
+              onPress={() => {
+                loginGuest();
+                router.replace('/(user)/stores');
+              }}
+            >
+              <Text style={[styles.registerButtonText, { color: '#a0aec0' }]}>ゲストで使う</Text>
             </TouchableOpacity>
           </View>
         </View>

@@ -7,7 +7,7 @@ interface AuthState {
   // ユーザー情報
   user: User | null;
   storeUser: StoreUser | null;
-  userType: 'user' | 'store' | null;
+  userType: 'user' | 'store' | 'guest' | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
@@ -15,6 +15,7 @@ interface AuthState {
   // アクション
   loginUser: (email: string, password: string) => Promise<void>;
   loginStore: (email: string, password: string) => Promise<void>;
+  loginGuest: () => void;
   registerUser: (data: any) => Promise<void>;
   registerStore: (data: any) => Promise<void>;
   logout: () => Promise<void>;
@@ -29,6 +30,16 @@ export const useAuthStore = create<AuthState>((set) => ({
   isAuthenticated: false,
   isLoading: false,
   error: null,
+  loginGuest: () => {
+    set({
+      user: null,
+      storeUser: null,
+      userType: 'guest',
+      isAuthenticated: false,
+      isLoading: false,
+      error: null,
+    });
+  },
 
   loginUser: async (email, password) => {
     set({ isLoading: true, error: null });

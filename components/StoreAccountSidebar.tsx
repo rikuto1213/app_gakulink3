@@ -10,6 +10,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '@/store/authStore';
@@ -105,6 +106,7 @@ export default function StoreAccountSidebar({ visible, onClose }: Props) {
 
         <Pressable style={styles.backdrop} onPress={onClose} />
 
+
         <Animated.View
           style={[
             styles.panel,
@@ -121,97 +123,99 @@ export default function StoreAccountSidebar({ visible, onClose }: Props) {
             },
           ]}
         >
-          <View style={styles.topSpacer} />
-          <View style={styles.header}>
-            <Text style={styles.title}>店舗メニュー</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Text style={styles.closeText}>✕</Text>
-            </TouchableOpacity>
-          </View>
+          <ScrollView contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+            <View style={styles.topSpacer} />
+            <View style={styles.header}>
+              <Text style={styles.title}>店舗メニュー</Text>
+              <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+                <Text style={styles.closeText}>✕</Text>
+              </TouchableOpacity>
+            </View>
 
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>ログイン状態</Text>
-            <Text style={styles.value}>{isAuthenticated ? 'ログイン中' : '未ログイン'}</Text>
-            {isAuthenticated && (
-              <Text style={styles.subValue}>種別: {userType === 'store' ? '店舗' : 'ユーザー'}</Text>
-            )}
-          </View>
-
-          {isAuthenticated && userType === 'store' ? (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>店舗アカウント</Text>
-              <Text style={styles.row}>
-                <Text style={styles.key}>メール: </Text>
-                {storeUser?.email ?? '-'}
-              </Text>
-              <Text style={styles.row}>
-                <Text style={styles.key}>店舗ユーザーID: </Text>
-                {storeUser?.id ?? '-'}
-              </Text>
-              <Text style={styles.row}>
-                <Text style={styles.key}>店舗ID: </Text>
-                {(storeUser as any)?.storeId ?? '-'}
-              </Text>
-              {!!storeName && (
+              <Text style={styles.sectionTitle}>ログイン状態</Text>
+              <Text style={styles.value}>{isAuthenticated ? 'ログイン中' : '未ログイン'}</Text>
+              {isAuthenticated && (
+                <Text style={styles.subValue}>種別: {userType === 'store' ? '店舗' : 'ユーザー'}</Text>
+              )}
+            </View>
+
+            {isAuthenticated && userType === 'store' ? (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>店舗アカウント</Text>
                 <Text style={styles.row}>
-                  <Text style={styles.key}>店舗名: </Text>
-                  {storeName}
+                  <Text style={styles.key}>メール: </Text>
+                  {storeUser?.email ?? '-'}
                 </Text>
-              )}
-            </View>
-          ) : (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>ログイン</Text>
-              <TouchableOpacity
-                style={[styles.actionButton, styles.primaryButton]}
-                onPress={() => navigate('/(auth)/store-login')}
-              >
-                <Text style={[styles.actionText, styles.primaryText]}>店舗ログイン</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(auth)/store-register')}>
-                <Text style={styles.actionText}>店舗新規登録</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {isAuthenticated && userType === 'store' && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>メニュー</Text>
-
-              <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(store)/dashboard')}>
-                <Text style={styles.actionText}>ダッシュボード</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(store)/coupons')}>
-                <Text style={styles.actionText}>クーポン管理</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(store)/create-coupon')}>
-                <Text style={styles.actionText}>クーポン作成</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(store)/ads')}>
-                <Text style={styles.actionText}>広告編集</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(store)/edit-store')}>
-                <Text style={styles.actionText}>店舗情報編集</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {isAuthenticated && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>操作</Text>
-              {userType === 'store' && (
+                <Text style={styles.row}>
+                  <Text style={styles.key}>店舗ユーザーID: </Text>
+                  {storeUser?.id ?? '-'}
+                </Text>
+                <Text style={styles.row}>
+                  <Text style={styles.key}>店舗ID: </Text>
+                  {(storeUser as any)?.storeId ?? '-'}
+                </Text>
+                {!!storeName && (
+                  <Text style={styles.row}>
+                    <Text style={styles.key}>店舗名: </Text>
+                    {storeName}
+                  </Text>
+                )}
+              </View>
+            ) : (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>ログイン</Text>
                 <TouchableOpacity
-                  style={[styles.actionButton, styles.dangerButton]}
-                  onPress={handleDeleteAccount}
+                  style={[styles.actionButton, styles.primaryButton]}
+                  onPress={() => navigate('/(auth)/store-login')}
                 >
-                  <Text style={[styles.actionText, styles.dangerText]}>アカウントを削除する</Text>
+                  <Text style={[styles.actionText, styles.primaryText]}>店舗ログイン</Text>
                 </TouchableOpacity>
-              )}
-              <TouchableOpacity style={[styles.actionButton, styles.dangerButton]} onPress={handleLogout}>
-                <Text style={[styles.actionText, styles.dangerText]}>ログアウト</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+                <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(auth)/store-register')}>
+                  <Text style={styles.actionText}>店舗新規登録</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {isAuthenticated && userType === 'store' && (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>メニュー</Text>
+
+                <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(store)/dashboard')}>
+                  <Text style={styles.actionText}>ダッシュボード</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(store)/coupons')}>
+                  <Text style={styles.actionText}>クーポン管理</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(store)/create-coupon')}>
+                  <Text style={styles.actionText}>クーポン作成</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(store)/ads')}>
+                  <Text style={styles.actionText}>広告編集</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.actionButton} onPress={() => navigate('/(store)/edit-store')}>
+                  <Text style={styles.actionText}>店舗情報編集</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {isAuthenticated && (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>操作</Text>
+                {userType === 'store' && (
+                  <TouchableOpacity
+                    style={[styles.actionButton, styles.dangerButton]}
+                    onPress={handleDeleteAccount}
+                  >
+                    <Text style={[styles.actionText, styles.dangerText]}>アカウントを削除する</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity style={[styles.actionButton, styles.dangerButton]} onPress={handleLogout}>
+                  <Text style={[styles.actionText, styles.dangerText]}>ログアウト</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </ScrollView>
         </Animated.View>
       </View>
     </Modal>
