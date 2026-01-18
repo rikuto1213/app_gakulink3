@@ -17,19 +17,6 @@ import { useRouter } from 'expo-router';
 export default function StoreLoginScreen() {
   const router = useRouter();
   const { loginStore, loginGuest } = useAuthStore();
-<<<<<<< HEAD
-  const handleGuest = async () => {
-    try {
-      await loginGuest();
-      Alert.alert('ゲストモード', 'ゲストとしてダッシュボードに移動します', [
-        { text: 'OK', onPress: () => router.replace('/(store)/dashboard') }
-      ]);
-    } catch (e) {
-      Alert.alert('エラー', 'ゲストモードでのログインに失敗しました');
-    }
-  };
-=======
->>>>>>> 733e356a499a8fe7b99d1aa97f3570d8a246cdae
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -147,15 +134,8 @@ export default function StoreLoginScreen() {
                 }}
               >
                 <Text style={[styles.registerButtonText, styles.guestButtonText]}>
-                  ゲストで使う
+                  ゲストで使う（機能制限あり）
                 </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.registerButton, { marginTop: 8, backgroundColor: '#e0e7ef', borderColor: '#64748b' }]}
-                onPress={handleGuest}
-              >
-                <Text style={[styles.registerButtonText, { color: '#334155' }]}>ゲストで使う（機能制限あり）</Text>
               </TouchableOpacity>
 
               {/* 店舗向けメリット表示 */}
