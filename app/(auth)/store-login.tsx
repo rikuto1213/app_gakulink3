@@ -17,7 +17,7 @@ import { useAuthStore } from '@/store/authStore';
 
 export default function StoreLoginScreen() {
   const router = useRouter();
-  const { loginStore } = useAuthStore();
+  const { loginStore, loginGuest } = useAuthStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -124,6 +124,17 @@ export default function StoreLoginScreen() {
               >
                 <Text style={styles.registerButtonText}>
                   店舗の新規登録はこちら
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.registerButton, styles.guestButton]}
+                onPress={() => {
+                  loginGuest();
+                  router.replace('/(store)/guest');
+                }}
+              >
+                <Text style={[styles.registerButtonText, styles.guestButtonText]}>
+                  ゲストで使う
                 </Text>
               </TouchableOpacity>
 
@@ -270,10 +281,17 @@ const styles = StyleSheet.create({
     borderColor: '#10b981',
     marginBottom: 24,
   },
+  guestButton: {
+    borderColor: '#94a3b8',
+    marginBottom: 32,
+  },
   registerButtonText: {
     color: '#10b981',
     fontSize: 16,
     fontWeight: '600',
+  },
+  guestButtonText: {
+    color: '#94a3b8',
   },
   benefitsContainer: {
     backgroundColor: '#f0fdf4',
