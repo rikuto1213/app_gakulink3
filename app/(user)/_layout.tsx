@@ -13,9 +13,9 @@ const TabIcon = ({ icon, label, focused }: { icon: string; label: string; focuse
 );
 
 export default function UserLayout() {
-  const { isAuthenticated, userType, isLoading } = useAuthStore();
+  const { userType, isLoading } = useAuthStore();
 
-  if (!isLoading && (!isAuthenticated || userType !== 'user')) {
+  if (!isLoading && userType !== 'user' && userType !== 'guest') {
     return <Redirect href="/(auth)/welcome" />;
   }
 

@@ -13,11 +13,42 @@ const TabIcon = ({ icon, label, focused }: { icon: string; label: string; focuse
 );
 
 export default function StoreLayout() {
-  const { isAuthenticated, userType, isLoading } = useAuthStore();
+  const { userType, isLoading } = useAuthStore();
 
   // 未ログイン/種別違いの場合は店舗ログインへ（ログアウト時の画面残り対策）
-  if (!isLoading && (!isAuthenticated || userType !== 'store')) {
+  if (!isLoading && userType !== 'store' && userType !== 'guest') {
     return <Redirect href="/(auth)/welcome" />;
+  }
+
+  if (!isLoading && userType === 'guest') {
+    return (
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarStyle: {
+            backgroundColor: '#ffffff',
+            borderTopWidth: 1,
+            borderTopColor: '#e2e8f0',
+            height: 85,
+            paddingBottom: 25,
+            paddingTop: 10,
+          },
+          tabBarActiveTintColor: '#10b981',
+          tabBarInactiveTintColor: '#94a3b8',
+        }}
+      >
+        <Tabs.Screen
+          name="guest"
+          options={{
+            title: 'ゲスト閲覧',
+            tabBarIcon: ({ focused }) => (
+              <TabIcon icon="👀" label="閲覧" focused={focused} />
+            ),
+            tabBarLabel: () => null,
+          }}
+        />
+      </Tabs>
+    );
   }
 
   return (
