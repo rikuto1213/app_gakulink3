@@ -118,7 +118,7 @@ export default function UserLoginScreen() {
               style={[styles.registerButton, { marginTop: 8, borderColor: '#a0aec0' }]}
               onPress={() => {
                 loginGuest();
-                router.replace('/(user)/stores');
+                router.replace('/(store)/stores');
               }}
             >
               <Text style={[styles.registerButtonText, { color: '#a0aec0' }]}>ゲストで使う</Text>

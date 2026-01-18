@@ -476,6 +476,21 @@ export default function StoresScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      {/* ゲストモード案内 */}
+      {userType === 'guest' && (
+        <View style={{ backgroundColor: '#fef3c7', padding: 16, alignItems: 'center' }}>
+          <Text style={{ color: '#92400e', fontWeight: 'bold', fontSize: 16, marginBottom: 8 }}>ゲストモードで利用中です</Text>
+          <Text style={{ color: '#92400e', fontSize: 13, marginBottom: 8 }}>
+            お気に入り登録やクーポン利用など一部機能は制限されています。
+          </Text>
+          <TouchableOpacity
+            style={{ backgroundColor: '#10b981', paddingVertical: 8, paddingHorizontal: 24, borderRadius: 8 }}
+            onPress={() => router.replace('/(auth)/user-login')}
+          >
+            <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 15 }}>ログインして全機能を使う</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       <Modal
         transparent
         visible={isFavoriteUpdating}

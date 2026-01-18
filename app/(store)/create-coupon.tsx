@@ -72,7 +72,7 @@ function timeStringToDate(time: string, fallback: Date) {
 export default function CreateCouponScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const { storeUser } = useAuthStore();
+  const { storeUser, userType } = useAuthStore();
   const isEditing = !!params.couponId;
 
   const [formData, setFormData] = useState({
@@ -679,12 +679,18 @@ export default function CreateCouponScreen() {
 
           {/* 保存ボタン */}
           <TouchableOpacity
-            style={[styles.saveButton, loading && styles.saveButtonDisabled]}
-            onPress={handleSave}
-            disabled={loading || isLoadingCoupon}
+            style={[styles.saveButton, (loading || isLoadingCoupon || userType === 'guest') && styles.saveButtonDisabled]}
+            onPress={() => {
+              if (userType === 'guest') {
+                Alert.alert('ゲストモードでは利用できません', 'クーポンの作成・編集はログイン後にご利用ください');
+                return;
+              }
+              handleSave();
+            }}
+            disabled={loading || isLoadingCoupon || userType === 'guest'}
           >
             <Text style={styles.saveButtonText}>
-              {isLoadingCoupon ? '読み込み中...' : loading ? '保存中...' : isEditing ? '更新する' : '作成する'}
+              {userType === 'guest' ? 'ゲストは作成不可' : isLoadingCoupon ? '読み込み中...' : loading ? '保存中...' : isEditing ? '更新する' : '作成する'}
             </Text>
           </TouchableOpacity>
 

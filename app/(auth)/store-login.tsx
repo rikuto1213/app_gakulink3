@@ -12,12 +12,21 @@ import {
   Alert,
   ScrollView,
 } from 'react-native';
+import { useAuthStore } from '../../store/authStore';
 import { useRouter } from 'expo-router';
-import { useAuthStore } from '@/store/authStore';
-
 export default function StoreLoginScreen() {
   const router = useRouter();
-  const { loginStore } = useAuthStore();
+  const { loginStore, loginGuest } = useAuthStore();
+  const handleGuest = async () => {
+    try {
+      await loginGuest();
+      Alert.alert('ゲストモード', 'ゲストとしてダッシュボードに移動します', [
+        { text: 'OK', onPress: () => router.replace('/(store)/dashboard') }
+      ]);
+    } catch (e) {
+      Alert.alert('エラー', 'ゲストモードでのログインに失敗しました');
+    }
+  };
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -118,6 +127,7 @@ export default function StoreLoginScreen() {
                 <View style={styles.dividerLine} />
               </View>
 
+
               <TouchableOpacity
                 style={styles.registerButton}
                 onPress={() => router.push('/(auth)/store-register')}
@@ -125,6 +135,13 @@ export default function StoreLoginScreen() {
                 <Text style={styles.registerButtonText}>
                   店舗の新規登録はこちら
                 </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.registerButton, { marginTop: 8, backgroundColor: '#e0e7ef', borderColor: '#64748b' }]}
+                onPress={handleGuest}
+              >
+                <Text style={[styles.registerButtonText, { color: '#334155' }]}>ゲストで使う（機能制限あり）</Text>
               </TouchableOpacity>
 
               {/* 店舗向けメリット表示 */}

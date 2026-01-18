@@ -26,7 +26,7 @@ const STORE_STATS_MISSING_TTL_MS = 60_000;
 
 export default function StoreDashboardScreen() {
   const router = useRouter();
-  const { storeUser, isAuthenticated } = useAuthStore();
+  const { storeUser, isAuthenticated, userType } = useAuthStore();
   const [stats, setStats] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -188,36 +188,64 @@ export default function StoreDashboardScreen() {
           <Text style={styles.sectionTitle}>クイックアクション</Text>
           <View style={styles.quickActions}>
             <TouchableOpacity
-              style={styles.actionCard}
-              onPress={() => router.push('/(store)/create-coupon')}
+              style={[styles.actionCard, userType === 'guest' && { opacity: 0.5 }]}
+              onPress={() => {
+                if (userType === 'guest') {
+                  Alert.alert('ゲストモードでは利用できません', 'この機能はログイン後にご利用ください');
+                  return;
+                }
+                router.push('/(store)/create-coupon');
+              }}
+              disabled={userType === 'guest'}
             >
               <Text style={styles.actionIcon}>➕</Text>
               <Text style={styles.actionText}>クーポン作成</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.actionCard}
-              onPress={() => router.push('/(store)/coupons')}
+              style={[styles.actionCard, userType === 'guest' && { opacity: 0.5 }]}
+              onPress={() => {
+                if (userType === 'guest') {
+                  Alert.alert('ゲストモードでは利用できません', 'この機能はログイン後にご利用ください');
+                  return;
+                }
+                router.push('/(store)/coupons');
+              }}
+              disabled={userType === 'guest'}
             >
               <Text style={styles.actionIcon}>📋</Text>
               <Text style={styles.actionText}>クーポン管理</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.actionCard}
-              onPress={() => router.push('/(store)/store-ad')}
+              style={[styles.actionCard, userType === 'guest' && { opacity: 0.5 }]}
+              onPress={() => {
+                if (userType === 'guest') {
+                  Alert.alert('ゲストモードでは利用できません', 'この機能はログイン後にご利用ください');
+                  return;
+                }
+                router.push('/(store)/store-ad');
+              }}
               accessibilityRole="button"
               accessibilityLabel="広告作成"
+              disabled={userType === 'guest'}
             >
               <Text style={styles.actionIcon}>📣</Text>
               <Text style={styles.actionText}>広告作成</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.actionCard}
-              onPress={() => router.push('/(store)/ads')}
+              style={[styles.actionCard, userType === 'guest' && { opacity: 0.5 }]}
+              onPress={() => {
+                if (userType === 'guest') {
+                  Alert.alert('ゲストモードでは利用できません', 'この機能はログイン後にご利用ください');
+                  return;
+                }
+                router.push('/(store)/ads');
+              }}
               accessibilityRole="button"
               accessibilityLabel="広告編集"
+              disabled={userType === 'guest'}
             >
               <Text style={styles.actionIcon}>🛠️</Text>
               <Text style={styles.actionText}>広告編集</Text>

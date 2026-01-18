@@ -56,7 +56,7 @@ const getStatusText = (status: CouponStatus) => {
 
 export default function StoreCouponsScreen() {
   const router = useRouter();
-  const { storeUser, isAuthenticated } = useAuthStore();
+  const { storeUser, isAuthenticated, userType } = useAuthStore();
   const [coupons, setCoupons] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -202,7 +202,7 @@ export default function StoreCouponsScreen() {
       <View style={styles.couponHeader}>
         <View style={styles.couponTitleRow}>
           <Text style={styles.couponTitle}>{item.title}</Text>
-          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) }]}>
+          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) }]}> 
             <Text style={styles.statusText}>{getStatusText(item.status)}</Text>
           </View>
         </View>
@@ -239,8 +239,15 @@ export default function StoreCouponsScreen() {
       {/* アクションボタン */}
       <View style={styles.actions}>
         <TouchableOpacity
-          style={styles.editButton}
-          onPress={() => handleEdit(item.id)}
+          style={[styles.editButton, userType === 'guest' && { opacity: 0.5 }]}
+          onPress={() => {
+            if (userType === 'guest') {
+              Alert.alert('ゲストモードでは利用できません', 'クーポンの編集はログイン後にご利用ください');
+              return;
+            }
+            handleEdit(item.id);
+          }}
+          disabled={userType === 'guest'}
         >
           <Text style={styles.editButtonText}>✏️ 編集</Text>
         </TouchableOpacity>
@@ -249,9 +256,17 @@ export default function StoreCouponsScreen() {
           <TouchableOpacity
             style={[
               styles.toggleButton,
-              item.status === 'active' ? styles.stopButton : styles.activateButton
+              item.status === 'active' ? styles.stopButton : styles.activateButton,
+              userType === 'guest' && { opacity: 0.5 }
             ]}
-            onPress={() => handleToggleStatus(item.id, item.status)}
+            onPress={() => {
+              if (userType === 'guest') {
+                Alert.alert('ゲストモードでは利用できません', 'クーポンの状態変更はログイン後にご利用ください');
+                return;
+              }
+              handleToggleStatus(item.id, item.status);
+            }}
+            disabled={userType === 'guest'}
           >
             <Text style={styles.toggleButtonText}>
               {item.status === 'active' ? '⏸️ 停止' : '▶️ 有効化'}
@@ -260,8 +275,15 @@ export default function StoreCouponsScreen() {
         )}
 
         <TouchableOpacity
-          style={styles.deleteButton}
-          onPress={() => handleDelete(item.id)}
+          style={[styles.deleteButton, userType === 'guest' && { opacity: 0.5 }]}
+          onPress={() => {
+            if (userType === 'guest') {
+              Alert.alert('ゲストモードでは利用できません', 'クーポンの削除はログイン後にご利用ください');
+              return;
+            }
+            handleDelete(item.id);
+          }}
+          disabled={userType === 'guest'}
         >
           <Text style={styles.deleteButtonText}>🗑️</Text>
         </TouchableOpacity>
