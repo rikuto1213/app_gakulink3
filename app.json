@@ -56,7 +56,7 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "このアプリは近くの店舗を表示するために位置情報を使用します。"
+          "locationAlwaysAndWhenInUsePermission": "このアプリは、周辺の店舗・施設を地図で表示し、現在地からの距離やルート案内を提供するために位置情報を使用します（例：現在地付近のおすすめ店舗を表示）。"
         }
       ],
       "expo-secure-store",
