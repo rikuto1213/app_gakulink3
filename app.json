@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "app_gakulink",
-    "slug": "app_gakulink",
+    "name": "GakuLink",
+    "slug": "GakuLink",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
