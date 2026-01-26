@@ -76,6 +76,13 @@ class ApiClient {
   }
 
   /**
+   * 保存済みトークンを取得
+   */
+  async getStoredToken(): Promise<string | null> {
+    return this.getToken();
+  }
+
+  /**
    * トークンを保存
    */
   async setToken(token: string): Promise<void> {

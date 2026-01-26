@@ -140,35 +140,66 @@ export const useAuthStore = create<AuthState>((set) => ({
   checkAuth: async () => {
     set({ isLoading: true });
     try {
-      const userType = await authService.getCurrentUser();
-      
-      if (userType) {
-        // ユーザーまたは店舗の情報を取得
-        const currentUser = await authService.getCurrentUser();
-        const currentStore = await authService.getCurrentStore();
+      const storedToken = await authService.getStoredToken();
+      if (!storedToken) {
+        set({
+          user: null,
+          storeUser: null,
+          userType: null,
+          isAuthenticated: false,
+          isLoading: false,
+        });
+        return;
+      }
 
-        if (currentUser) {
-          set({
-            user: currentUser.user,
-            userType: 'user',
-            isAuthenticated: true,
-            isLoading: false,
-          });
-        } else if (currentStore) {
-          set({
-            storeUser: currentStore.storeUser,
-            userType: 'store',
-            isAuthenticated: true,
-            isLoading: false,
-          });
-        } else {
-          set({ isLoading: false });
-        }
+      const storedUserType = await authService.getStoredUserType();
+      let currentUser = null;
+      let currentStore = null;
+
+      if (storedUserType === 'user') {
+        currentUser = await authService.getCurrentUser();
+      } else if (storedUserType === 'store') {
+        currentStore = await authService.getCurrentStore();
       } else {
-        set({ isLoading: false });
+        currentUser = await authService.getCurrentUser();
+        if (!currentUser) {
+          currentStore = await authService.getCurrentStore();
+        }
+      }
+
+      if (currentUser) {
+        set({
+          user: currentUser.user,
+          storeUser: null,
+          userType: 'user',
+          isAuthenticated: true,
+          isLoading: false,
+        });
+      } else if (currentStore) {
+        set({
+          user: null,
+          storeUser: currentStore.storeUser,
+          userType: 'store',
+          isAuthenticated: true,
+          isLoading: false,
+        });
+      } else {
+        set({
+          user: null,
+          storeUser: null,
+          userType: null,
+          isAuthenticated: false,
+          isLoading: false,
+        });
       }
     } catch (error) {
-      set({ isLoading: false });
+      set({
+        user: null,
+        storeUser: null,
+        userType: null,
+        isAuthenticated: false,
+        isLoading: false,
+      });
     }
   },
 

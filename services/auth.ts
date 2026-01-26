@@ -171,4 +171,18 @@ export const authService = {
       throw new Error(response.error || 'アカウント削除に失敗しました');
     }
   },
+
+  /**
+   * 保存済みトークン取得
+   */
+  async getStoredToken(): Promise<string | null> {
+    return apiClient.getStoredToken();
+  },
+
+  /**
+   * 保存済みユーザー種別取得
+   */
+  async getStoredUserType(): Promise<'user' | 'store' | null> {
+    return apiClient.getUserType();
+  },
 };
