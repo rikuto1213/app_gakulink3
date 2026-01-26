@@ -1,5 +1,5 @@
 // app/(user)/favorites.tsx
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -29,6 +29,8 @@ export default function FavoritesScreen() {
   const { user } = useAuthStore();
   const [refreshing, setRefreshing] = useState(false);
   const [imageErrorStoreIds, setImageErrorStoreIds] = useState<Set<string>>(new Set());
+  const previousCouponCountsRef = useRef<Map<string, number>>(new Map());
+  const hasLoadedOnceRef = useRef(false);
 
   useEffect(() => {
     if (user?.id) {
@@ -90,6 +92,36 @@ export default function FavoritesScreen() {
       ]);
     }
   }, [error]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const previousCounts = previousCouponCountsRef.current;
+    const nextCounts = new Map<string, number>();
+    const notifications: string[] = [];
+
+    favorites.forEach((store) => {
+      const currentCount = store.activeCoupons ?? 0;
+      const previousCount = previousCounts.get(store.id);
+
+      if (previousCount !== undefined && currentCount > previousCount) {
+        const diff = currentCount - previousCount;
+        notifications.push(`「${store.name}」で新着クーポン${diff}件`);
+      }
+
+      nextCounts.set(store.id, currentCount);
+    });
+
+    previousCouponCountsRef.current = nextCounts;
+
+    if (hasLoadedOnceRef.current && notifications.length > 0) {
+      Alert.alert('新着クーポン', notifications.join('\n'));
+    }
+
+    if (!hasLoadedOnceRef.current) {
+      hasLoadedOnceRef.current = true;
+    }
+  }, [favorites, user?.id]);
 
   const renderStoreCard = ({ item }: { item: StoreWithDistance }) => (
     <TouchableOpacity
