@@ -1,5 +1,7 @@
 // app/(user)/stores.tsx
 import React, { useState, useEffect } from 'react';
+import { Vibration } from 'react-native';
+import { Audio } from 'expo-av';
 import {
   View,
   Text,
@@ -206,6 +208,7 @@ export default function StoresScreen() {
       return;
     }
 
+    // 1段階目の確認
     Alert.alert(
       'クーポンを使用',
       `「${coupon.title}」を使用しますか?\n\n店舗で学生証を提示してください。`,
@@ -215,25 +218,39 @@ export default function StoresScreen() {
           text: '使用する',
           style: 'destructive',
           onPress: () => {
-            void (async () => {
-              const res = await apiClient.post<any>(`/api/coupons/${coupon.id}/use`, {
-                userId: user.id,
-              });
+            // 2段階目の確認
+            Alert.alert(
+              '最終確認',
+              `本当に「${coupon.title}」のクーポンを使用しますか？\n\n※使用後は元に戻せません。`,
+              [
+                { text: 'キャンセル', style: 'cancel' },
+                {
+                  text: 'はい',
+                  style: 'destructive',
+                  onPress: () => {
+                    void (async () => {
+                      const res = await apiClient.post<any>(`/api/coupons/${coupon.id}/use`, {
+                        userId: user.id,
+                      });
 
-              if (!res.success) {
-                Alert.alert('エラー', res.error || 'クーポンの使用に失敗しました');
-                return;
-              }
+                      if (!res.success) {
+                        Alert.alert('エラー', res.error || 'クーポンの使用に失敗しました');
+                        return;
+                      }
 
-              if (res.data?.success) {
-                console.log('✅ クーポンを使用しました', { couponId: coupon.id, title: coupon.title });
-                Alert.alert('成功', res.data?.message || 'クーポンを使用しました');
-                await fetchStoreCoupons(storeId);
-                return;
-              }
+                      if (res.data?.success) {
+                        console.log('✅ クーポンを使用しました', { couponId: coupon.id, title: coupon.title });
+                        Alert.alert('成功', res.data?.message || 'クーポンを使用しました');
+                        await fetchStoreCoupons(storeId);
+                        return;
+                      }
 
-              Alert.alert('エラー', res.data?.error || 'クーポンの使用に失敗しました');
-            })();
+                      Alert.alert('エラー', res.data?.error || 'クーポンの使用に失敗しました');
+                    })();
+                  },
+                },
+              ]
+            );
           },
         },
       ]
@@ -309,107 +326,105 @@ export default function StoresScreen() {
 
     return (
       <TouchableOpacity style={styles.storeCard} onPress={() => void toggleStoreCoupons(storeId)}>
-      {/* 店舗画像・アイコン */}
-      <View style={styles.storeImageContainer}>
-        {item.imageUrl || item.image ? (
-          <Image 
-            source={{ uri: item.imageUrl || item.image }} 
-            style={styles.storeImagePhoto}
-            resizeMode="cover"
-          />
-        ) : (
-          <Text style={styles.storeImage}>🏪</Text>
-        )}
-        {item.hasStudentDiscount && (
-          <View style={styles.studentBadge}>
-            <Text style={styles.studentBadgeText}>🎓</Text>
-          </View>
-        )}
-      </View>
+        {/* 店舗画像・アイコン */}
+        <View style={styles.storeImageContainer}>
+          {item.imageUrl || item.image ? (
+            <Image 
+              source={{ uri: item.imageUrl || item.image }} 
+              style={styles.storeImagePhoto}
+              resizeMode="cover"
+            />
+          ) : (
+            <Text style={styles.storeImage}>🏪</Text>
+          )}
+          {item.hasStudentDiscount && (
+            <View style={styles.studentBadge}>
+              <Text style={styles.studentBadgeText}>🎓</Text>
+            </View>
+          )}
+        </View>
 
-      {/* 店舗情報 */}
-      <View style={styles.storeInfo}>
-        <View style={styles.storeHeader}>
-          <Text style={styles.storeName} numberOfLines={1} ellipsizeMode="tail">
-            {item.name}
-          </Text>
-          <TouchableOpacity 
-            style={styles.favoriteButton}
-            onPress={(e) => {
-              // 店舗カード押下の展開を防ぐ
-              (e as any)?.stopPropagation?.();
-              void handleToggleFavorite(item.id, item.name);
-            }}
-          >
-            <Text style={styles.favoriteIcon}>
-              {isFavorite(item.id) ? '❤️' : '♡'}
+        {/* 店舗情報 */}
+        <View style={styles.storeInfo}>
+          <View style={styles.storeHeader}>
+            <Text style={styles.storeName} numberOfLines={1} ellipsizeMode="tail">
+              {item.name}
             </Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={styles.storeCategory} numberOfLines={1} ellipsizeMode="tail">
-          {item.category}
-        </Text>
-        
-        <View style={styles.storeDetails}>
-          {item.rating && (
-            <View style={styles.ratingContainer}>
-              <Text style={styles.ratingStar}>⭐</Text>
-              <Text style={styles.ratingText}>{item.rating.toFixed(1)}</Text>
-              {item.reviewCount && (
-                <Text style={styles.reviewCount}>({item.reviewCount})</Text>
-              )}
-            </View>
-          )}
-          {item.distance !== undefined && (
-            <Text style={styles.distance}>📍 {item.distance.toFixed(1)}km</Text>
-          )}
-        </View>
-
-        <Text style={styles.address} numberOfLines={1} ellipsizeMode="tail">
-          {item.location}
-        </Text>
-
-        {/* クーポン情報 */}
-        {item.activeCoupons !== undefined && item.activeCoupons > 0 && (
-          <View style={styles.couponInfo}>
-            <View style={styles.couponBadge}>
-              <Text style={styles.couponBadgeText}>
-                🎫 {item.activeCoupons}件のクーポン
-              </Text>
-            </View>
-          </View>
-        )}
-      </View>
-
-      {/* 店舗クーポン一覧（この画面内で展開） */}
-      {isExpanded && (
-        <View style={styles.inlineCouponsContainer}>
-          <View style={styles.inlineCouponsHeaderRow}>
-            <Text style={styles.inlineCouponsTitle}>この店舗のクーポン</Text>
-            <TouchableOpacity
-              style={styles.inlineCouponsReload}
+            <TouchableOpacity 
+              style={styles.favoriteButton}
               onPress={(e) => {
                 (e as any)?.stopPropagation?.();
-                void fetchStoreCoupons(storeId);
+                void handleToggleFavorite(item.id, item.name);
               }}
             >
-              <Text style={styles.inlineCouponsReloadText}>再読み込み</Text>
+              <Text style={styles.favoriteIcon}>
+                {isFavorite(item.id) ? '❤️' : '♡'}
+              </Text>
             </TouchableOpacity>
           </View>
 
-          {isCouponsLoading ? (
-            <View style={styles.inlineCouponsLoadingRow}>
-              <ActivityIndicator size="small" color="#667eea" />
-              <Text style={styles.inlineCouponsLoadingText}>読み込み中...</Text>
+          <Text style={styles.storeCategory} numberOfLines={1} ellipsizeMode="tail">
+            {item.category}
+          </Text>
+
+          <View style={styles.storeDetails}>
+            {item.rating && (
+              <View style={styles.ratingContainer}>
+                <Text style={styles.ratingStar}>⭐</Text>
+                <Text style={styles.ratingText}>{item.rating.toFixed(1)}</Text>
+                {item.reviewCount && (
+                  <Text style={styles.reviewCount}>({item.reviewCount})</Text>
+                )}
+              </View>
+            )}
+            {item.distance !== undefined && (
+              <Text style={styles.distance}>📍 {item.distance.toFixed(1)}km</Text>
+            )}
+          </View>
+
+          <Text style={styles.address} numberOfLines={1} ellipsizeMode="tail">
+            {item.location}
+          </Text>
+
+          {/* クーポン情報 */}
+          {item.activeCoupons !== undefined && item.activeCoupons > 0 && (
+            <View style={styles.couponInfo}>
+              <View style={styles.couponBadge}>
+                <Text style={styles.couponBadgeText}>
+                  🎫 {item.activeCoupons}件のクーポン
+                </Text>
+              </View>
             </View>
-          ) : couponsError ? (
-            <Text style={styles.inlineCouponsErrorText}>{couponsError}</Text>
-          ) : coupons.length === 0 ? (
-            <Text style={styles.inlineCouponsEmptyText}>有効なクーポンがありません</Text>
-          ) : (
-            coupons.map((c) => (
-              (() => {
+          )}
+        </View>
+
+        {/* 店舗クーポン一覧（この画面内で展開） */}
+        {isExpanded && (
+          <View style={styles.inlineCouponsContainer}>
+            <View style={styles.inlineCouponsHeaderRow}>
+              <Text style={styles.inlineCouponsTitle}>この店舗のクーポン</Text>
+              <TouchableOpacity
+                style={styles.inlineCouponsReload}
+                onPress={(e) => {
+                  (e as any)?.stopPropagation?.();
+                  void fetchStoreCoupons(storeId);
+                }}
+              >
+                <Text style={styles.inlineCouponsReloadText}>再読み込み</Text>
+              </TouchableOpacity>
+            </View>
+
+            {isCouponsLoading ? (
+              <View style={styles.inlineCouponsLoadingRow}>
+                <ActivityIndicator size="small" color="#667eea" />
+                <Text style={styles.inlineCouponsLoadingText}>読み込み中...</Text>
+              </View>
+            ) : couponsError ? (
+              <Text style={styles.inlineCouponsErrorText}>{couponsError}</Text>
+            ) : coupons.length === 0 ? (
+              <Text style={styles.inlineCouponsEmptyText}>有効なクーポンがありません</Text>
+            ) : (
+              coupons.map((c) => {
                 const availability = getCouponAvailability({
                   couponWeeklyRules: (c.weeklyRules as any) ?? [],
                   storeWeeklyRules: (c.store?.couponWeeklyRules as any) ?? [],
@@ -465,12 +480,11 @@ export default function StoresScreen() {
                     )}
                   </Pressable>
                 );
-              })()
-            ))
-          )}
-        </View>
-      )}
-    </TouchableOpacity>
+              })
+            )}
+          </View>
+        )}
+      </TouchableOpacity>
     );
   };
 
@@ -794,7 +808,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f8fafc',
   },
   header: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#e6f7e6',
     minHeight: HEADER_MIN_HEIGHT,
     paddingHorizontal: HEADER_PADDING_HORIZONTAL,
     paddingTop: HEADER_PADDING_TOP,

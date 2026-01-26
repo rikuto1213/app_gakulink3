@@ -272,13 +272,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#f8fafc',
   },
   header: {
-    backgroundColor: '#fef3c7',
+    backgroundColor: '#e6f7e6', // 淡い緑
     minHeight: HEADER_MIN_HEIGHT,
     paddingHorizontal: HEADER_PADDING_HORIZONTAL,
     paddingTop: HEADER_PADDING_TOP,
     paddingBottom: HEADER_PADDING_BOTTOM,
     borderBottomWidth: 1,
-    borderBottomColor: '#fcd34d',
+    borderBottomColor: '#bbf7d0', // 緑系
   },
   headerTop: {
     flexDirection: 'row',
@@ -325,8 +325,8 @@ const styles = StyleSheet.create({
     borderColor: '#e2e8f0',
   },
   filterChipActive: {
-    backgroundColor: '#fbbf24',
-    borderColor: '#f59e0b',
+    backgroundColor: '#34d399', // 緑
+    borderColor: '#059669', // 濃い緑
   },
   filterChipText: {
     fontSize: 13,
@@ -451,9 +451,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 14,
-    backgroundColor: '#fef3c7',
+    backgroundColor: '#e6f7e6', // 淡い緑
     borderBottomWidth: 1,
-    borderBottomColor: '#fcd34d',
+    borderBottomColor: '#bbf7d0', // 緑系
     gap: 12,
   },
   logo: {

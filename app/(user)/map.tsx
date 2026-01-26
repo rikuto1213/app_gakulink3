@@ -23,8 +23,8 @@ import {
 const { width, height } = Dimensions.get('window');
 
 const INITIAL_REGION = {
-  latitude: 35.6595,
-  longitude: 139.7004,
+  latitude: 35.0214,
+  longitude: 135.9605,
   latitudeDelta: 0.01,
   longitudeDelta: 0.01,
 };
@@ -32,7 +32,7 @@ const INITIAL_REGION = {
 export default function MapScreen() {
   const { stores, fetchStores, isLoading } = useStoreStore();
   const [selectedStore, setSelectedStore] = useState<any | null>(null);
-  const [showStudentOnly, setShowStudentOnly] = useState(false);
+  // const [showStudentOnly, setShowStudentOnly] = useState(false);
   const insets = useSafeAreaInsets();
 
   const overlayHeaderHeight = insets.top + HEADER_MIN_HEIGHT;
@@ -43,10 +43,6 @@ export default function MapScreen() {
 
   const filteredStores = stores.filter(store => {
     if (!store.lat || !store.lng) return false;
-    if (showStudentOnly) {
-      // 学割があるかチェック（discount または coupons から判定）
-      return store.discount?.includes('学割') || store.discount?.includes('学生');
-    }
     return true;
   });
 
@@ -118,25 +114,13 @@ export default function MapScreen() {
         </View>
       </SafeAreaView>
 
-      {/* 学割フィルター */}
-      <View style={[styles.filterButton, { top: overlayHeaderHeight + 12 }]}>
-        <TouchableOpacity
-          style={[
-            styles.studentFilterButton,
-            showStudentOnly && styles.studentFilterButtonActive
-          ]}
-          onPress={() => {
-            setShowStudentOnly(!showStudentOnly);
-            setSelectedStore(null);
-          }}
-        >
-          <Text style={[
-            styles.studentFilterButtonText,
-            showStudentOnly && styles.studentFilterButtonTextActive
-          ]}>
-            🎓 学割のみ
-          </Text>
-        </TouchableOpacity>
+      {/* カテゴリバッジ */}
+      <View style={[styles.categoryBadgeContainer, { marginTop: overlayHeaderHeight + 8 }]}> 
+        {Array.from(new Set(filteredStores.map(store => store.category))).map((category, idx) => (
+          <View key={category} style={styles.categoryBadge}>
+            <Text style={styles.categoryBadgeText}>{category}</Text>
+          </View>
+        ))}
       </View>
 
       {/* 店舗情報カード */}
@@ -196,27 +180,36 @@ export default function MapScreen() {
           </View>
         </View>
       )}
-
-      {/* 凡例 */}
-      <View style={[styles.legend, { top: overlayHeaderHeight + 12 }]}> 
-        <View style={styles.legendItem}>
-          <View style={styles.legendMarker}>
-            <Text style={styles.legendIcon}>🏪</Text>
-          </View>
-          <Text style={styles.legendText}>一般店舗</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendMarker, styles.legendMarkerStudent]}>
-            <Text style={styles.legendIcon}>🎓</Text>
-          </View>
-          <Text style={styles.legendText}>学割あり</Text>
-        </View>
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+    categoryBadgeContainer: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      paddingHorizontal: 20,
+      marginBottom: 8,
+    },
+    categoryBadge: {
+      backgroundColor: '#bbf7d0',
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      borderRadius: 16,
+      marginRight: 8,
+      marginBottom: 8,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 4,
+      elevation: 2,
+    },
+    categoryBadgeText: {
+      fontSize: 13,
+      fontWeight: 'bold',
+      color: '#166534',
+    },
   container: { flex: 1 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8fafc' },
   loadingText: { marginTop: 16, fontSize: 16, color: '#64748b' },
@@ -226,7 +219,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: '#e6f7e6',
     minHeight: HEADER_MIN_HEIGHT,
     paddingTop: HEADER_PADDING_TOP,
     paddingHorizontal: HEADER_PADDING_HORIZONTAL,

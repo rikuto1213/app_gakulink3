@@ -127,7 +127,7 @@ export default function JobsScreen() {
       setAds(list);
     } catch {
       setAds([]);
-      setAdsError('広告一覧の取得に失敗しました');
+      setAdsError('お知らせ一覧の取得に失敗しました');
     } finally {
       setAdsLoading(false);
     }
@@ -181,28 +181,43 @@ export default function JobsScreen() {
 
   const renderJobCard = ({ item }: { item: any }) => (
     <View style={styles.jobCard}>
-      <View style={styles.jobHeader}>
-        <View style={styles.jobHeaderLeft}>
-          <Text style={styles.storeName}>{item.storeName}</Text>
-          <Text style={styles.storeCategory}>{item.storeCategory}</Text>
-        </View>
-        <TouchableOpacity
-          style={styles.favoriteButton}
-          onPress={() => toggleFavorite(item.id)}
-        >
-          <Text style={styles.favoriteIcon}>
-            {favoriteJobs.has(item.id) ? '❤️' : '♡'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.jobInfo}>
-        <Text style={styles.position}>{item.title}</Text>
-        {item.hourlyWage && (
-          <View style={styles.salaryBadge}>
-            <Text style={styles.salaryText}>{item.hourlyWage}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12 }}>
+        {/* 店舗写真（stores.tsxと同じロジック） */}
+        {item.storeImage || (item.store && item.store.image) ? (
+          <Image
+            source={{ uri: item.storeImage || (item.store && item.store.image) }}
+            style={{ width: 60, height: 60, borderRadius: 10, marginRight: 12, backgroundColor: '#f1f5f9' }}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={{ width: 60, height: 60, borderRadius: 10, marginRight: 12, backgroundColor: '#f1f5f9', justifyContent: 'center', alignItems: 'center' }}>
+            <Text style={{ fontSize: 28 }}>🏪</Text>
           </View>
         )}
+        <View style={{ flex: 1 }}>
+          <View style={styles.jobHeader}>
+            <View style={styles.jobHeaderLeft}>
+              <Text style={styles.storeName}>{item.storeName}</Text>
+              <Text style={styles.storeCategory}>{item.storeCategory}</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.favoriteButton}
+              onPress={() => toggleFavorite(item.id)}
+            >
+              <Text style={styles.favoriteIcon}>
+                {favoriteJobs.has(item.id) ? '❤️' : '♡'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.jobInfo}>
+            <Text style={styles.position}>{item.title}</Text>
+            {item.hourlyWage && (
+              <View style={styles.salaryBadge}>
+                <Text style={styles.salaryText}>{item.hourlyWage}</Text>
+              </View>
+            )}
+          </View>
+        </View>
       </View>
 
       {(() => {
@@ -274,7 +289,7 @@ export default function JobsScreen() {
         if (item.store?.name) lines.push(`店舗: ${item.store.name}`);
         lines.push(`タイトル: ${item.title}`);
         if (item.description) lines.push(`内容: ${item.description}`);
-        Alert.alert('広告', lines.join('\n'));
+        Alert.alert('お知らせ', lines.join('\n'));
       }}
     >
       <View style={styles.adRow}>
@@ -303,7 +318,7 @@ export default function JobsScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>💼 求人</Text>
-        <Text style={styles.headerSubtitle}>求人と広告を切り替え</Text>
+        <Text style={styles.headerSubtitle}>求人とお知らせを切り替え</Text>
       </View>
 
       <View style={styles.topTabs}>
@@ -320,7 +335,7 @@ export default function JobsScreen() {
           onPress={() => setActiveTab('ads')}
         >
           <Text style={[styles.topTabText, activeTab === 'ads' && styles.topTabTextActive]}>
-            広告
+            お知らせ
           </Text>
         </TouchableOpacity>
       </View>
@@ -423,7 +438,7 @@ export default function JobsScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#667eea']} />}
           ListHeaderComponent={
             <View style={styles.listHeader}>
-              <Text style={styles.resultCount}>{ads.length}件の広告</Text>
+              <Text style={styles.resultCount}>{ads.length}件のお知らせ</Text>
             </View>
           }
           ListEmptyComponent={
@@ -443,7 +458,7 @@ export default function JobsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
   header: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#e6f7e6',
     minHeight: HEADER_MIN_HEIGHT,
     paddingHorizontal: HEADER_PADDING_HORIZONTAL,
     paddingTop: HEADER_PADDING_TOP,

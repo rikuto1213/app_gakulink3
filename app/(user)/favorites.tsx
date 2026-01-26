@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f8fafc',
   },
   header: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#e6f7e6',
     minHeight: HEADER_MIN_HEIGHT,
     paddingHorizontal: HEADER_PADDING_HORIZONTAL,
     paddingTop: HEADER_PADDING_TOP,
