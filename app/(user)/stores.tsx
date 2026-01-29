@@ -64,13 +64,12 @@ export default function StoresScreen() {
   
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('すべて');
-  const [showStudentOnly, setShowStudentOnly] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [isFavoriteUpdating, setIsFavoriteUpdating] = useState(false);
   const [favoriteUpdatingName, setFavoriteUpdatingName] = useState<string>('');
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
-  const [expandedStoreId, setExpandedStoreId] = useState<string | null>(null);
+  // expandedStoreIdは不要になる
   const [couponsByStoreId, setCouponsByStoreId] = useState<Record<string, StoreCouponListItem[]>>({});
   const [couponsLoadingStoreId, setCouponsLoadingStoreId] = useState<string | null>(null);
   const [couponsErrorByStoreId, setCouponsErrorByStoreId] = useState<Record<string, string | null>>({});
@@ -257,18 +256,7 @@ export default function StoresScreen() {
     );
   };
 
-  const toggleStoreCoupons = async (storeId: string) => {
-    if (expandedStoreId === storeId) {
-      setExpandedStoreId(null);
-      return;
-    }
-
-    setExpandedStoreId(storeId);
-
-    if (!couponsByStoreId[storeId]) {
-      await fetchStoreCoupons(storeId);
-    }
-  };
+  // toggleStoreCouponsは不要になる
 
   const handleDeleteAccount = () => {
     if (!isAuthenticated || userType !== 'user' || !user?.id) {
@@ -312,178 +300,173 @@ export default function StoresScreen() {
         store.category.toLowerCase().includes(searchQuery.toLowerCase())
       : true;
     const matchesCategory = selectedCategory === 'すべて' || store.category === selectedCategory;
-    const matchesStudent = !showStudentOnly || store.hasStudentDiscount;
-    
-    return matchesSearch && matchesCategory && matchesStudent;
+    return matchesSearch && matchesCategory;
   });
 
   const renderStoreCard = ({ item }: { item: any }) => {
     const storeId = String(item.id);
-    const isExpanded = expandedStoreId === storeId;
-    const coupons = couponsByStoreId[storeId] || [];
-    const isCouponsLoading = couponsLoadingStoreId === storeId;
-    const couponsError = couponsErrorByStoreId[storeId];
-
-    return (
-      <TouchableOpacity style={styles.storeCard} onPress={() => void toggleStoreCoupons(storeId)}>
-        {/* 店舗画像・アイコン */}
-        <View style={styles.storeImageContainer}>
-          {item.imageUrl || item.image ? (
-            <Image 
-              source={{ uri: item.imageUrl || item.image }} 
-              style={styles.storeImagePhoto}
-              resizeMode="cover"
-            />
-          ) : (
-            <Text style={styles.storeImage}>🏪</Text>
-          )}
-          {item.hasStudentDiscount && (
-            <View style={styles.studentBadge}>
-              <Text style={styles.studentBadgeText}>🎓</Text>
+    // 初回マウント時にクーポン取得
+    useEffect(() => {
+      if (!couponsByStoreId[storeId]) {
+        return (
+          <View style={styles.storeCard}>
+            {/* 店舗画像・アイコン */}
+            <View style={styles.storeImageContainer}>
+              {item.imageUrl || item.image ? (
+                <Image 
+                  source={{ uri: item.imageUrl || item.image }} 
+                  style={styles.storeImagePhoto}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Text style={styles.storeImage}>🏪</Text>
+              )}
+              {item.hasStudentDiscount && (
+                <View style={styles.studentBadge}>
+                  <Text style={styles.studentBadgeText}>🎓</Text>
+                </View>
+              )}
             </View>
-          )}
-        </View>
 
-        {/* 店舗情報 */}
-        <View style={styles.storeInfo}>
-          <View style={styles.storeHeader}>
-            <Text style={styles.storeName} numberOfLines={1} ellipsizeMode="tail">
-              {item.name}
-            </Text>
-            <TouchableOpacity 
-              style={styles.favoriteButton}
-              onPress={(e) => {
-                (e as any)?.stopPropagation?.();
-                void handleToggleFavorite(item.id, item.name);
-              }}
-            >
-              <Text style={styles.favoriteIcon}>
-                {isFavorite(item.id) ? '❤️' : '♡'}
+            {/* 店舗情報 */}
+            <View style={styles.storeInfo}>
+              <View style={styles.storeHeader}>
+                <Text style={styles.storeName} numberOfLines={1} ellipsizeMode="tail">
+                  {item.name}
+                </Text>
+                <TouchableOpacity 
+                  style={styles.favoriteButton}
+                  onPress={(e) => {
+                    (e as any)?.stopPropagation?.();
+                    void handleToggleFavorite(item.id, item.name);
+                  }}
+                >
+                  <Text style={styles.favoriteIcon}>
+                    {isFavorite(item.id) ? '❤️' : '♡'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.storeCategory} numberOfLines={1} ellipsizeMode="tail">
+                {item.category}
               </Text>
-            </TouchableOpacity>
-          </View>
 
-          <Text style={styles.storeCategory} numberOfLines={1} ellipsizeMode="tail">
-            {item.category}
-          </Text>
-
-          <View style={styles.storeDetails}>
-            {item.rating && (
-              <View style={styles.ratingContainer}>
-                <Text style={styles.ratingStar}>⭐</Text>
-                <Text style={styles.ratingText}>{item.rating.toFixed(1)}</Text>
-                {item.reviewCount && (
-                  <Text style={styles.reviewCount}>({item.reviewCount})</Text>
+              <View style={styles.storeDetails}>
+                {item.rating && (
+                  <View style={styles.ratingContainer}>
+                    <Text style={styles.ratingStar}>⭐</Text>
+                    <Text style={styles.ratingText}>{item.rating.toFixed(1)}</Text>
+                    {item.reviewCount && (
+                      <Text style={styles.reviewCount}>({item.reviewCount})</Text>
+                    )}
+                  </View>
+                )}
+                {item.distance !== undefined && (
+                  <Text style={styles.distance}>📍 {item.distance.toFixed(1)}km</Text>
                 )}
               </View>
-            )}
-            {item.distance !== undefined && (
-              <Text style={styles.distance}>📍 {item.distance.toFixed(1)}km</Text>
-            )}
-          </View>
 
-          <Text style={styles.address} numberOfLines={1} ellipsizeMode="tail">
-            {item.location}
-          </Text>
+              <Text style={styles.address} numberOfLines={1} ellipsizeMode="tail">
+                {item.location}
+              </Text>
 
-          {/* クーポン情報 */}
-          {item.activeCoupons !== undefined && item.activeCoupons > 0 && (
-            <View style={styles.couponInfo}>
-              <View style={styles.couponBadge}>
-                <Text style={styles.couponBadgeText}>
-                  🎫 {item.activeCoupons}件のクーポン
-                </Text>
-              </View>
+              {/* クーポン情報 */}
+              {item.activeCoupons !== undefined && item.activeCoupons > 0 && (
+                <View style={styles.couponInfo}>
+                  <View style={styles.couponBadge}>
+                    <Text style={styles.couponBadgeText}>
+                      🎫 {item.activeCoupons}件のクーポン
+                    </Text>
+                  </View>
+                </View>
+              )}
             </View>
+
+            {/* 店舗クーポン一覧（常に表示） */}
+            <View style={styles.inlineCouponsContainer}>
+              <View style={styles.inlineCouponsHeaderRow}>
+                <Text style={styles.inlineCouponsTitle}>この店舗のクーポン</Text>
+                <TouchableOpacity
+                  style={styles.inlineCouponsReload}
+                  onPress={() => fetchStoreCoupons(storeId)}
+                >
+                  <Text style={styles.inlineCouponsReloadText}>再読み込み</Text>
+                </TouchableOpacity>
+              </View>
+
+              {isCouponsLoading ? (
+                <View style={styles.inlineCouponsLoadingRow}>
+                  <ActivityIndicator size="small" color="#667eea" />
+                  <Text style={styles.inlineCouponsLoadingText}>読み込み中...</Text>
+                </View>
+              ) : couponsError ? (
+                <Text style={styles.inlineCouponsErrorText}>{couponsError}</Text>
+              ) : coupons.length === 0 ? (
+                <Text style={styles.inlineCouponsEmptyText}>有効なクーポンがありません</Text>
+              ) : (
+                coupons.map((c) => {
+                  const availability = getCouponAvailability({
+                    couponWeeklyRules: (c.weeklyRules as any) ?? [],
+                    storeWeeklyRules: (c.store?.couponWeeklyRules as any) ?? [],
+                    storeSpecialDates: (c.store?.couponSpecialDates as any) ?? [],
+                    storeDefaultStartTime: c.store?.couponStartTime ?? null,
+                    storeDefaultEndTime: c.store?.couponEndTime ?? null,
+                  });
+
+                  const windowInfo = getCouponAvailabilityWindowForToday({
+                    couponWeeklyRules: (c.weeklyRules as any) ?? [],
+                    storeWeeklyRules: (c.store?.couponWeeklyRules as any) ?? [],
+                    storeSpecialDates: (c.store?.couponSpecialDates as any) ?? [],
+                    storeDefaultStartTime: c.store?.couponStartTime ?? null,
+                    storeDefaultEndTime: c.store?.couponEndTime ?? null,
+                  });
+
+                  const usedCount = Array.isArray(c.usedByUsers) && c.usedByUsers.length > 0 ? c.usedByUsers[0].usedCount : 0;
+                  const maxUsesPerUser = typeof c.maxUsesPerUser === 'number' ? c.maxUsesPerUser : null;
+                  const isUnlimited = maxUsesPerUser === -1;
+                  const remainingUses = maxUsesPerUser === null || isUnlimited ? null : Math.max(0, maxUsesPerUser - usedCount);
+                  const canUse = !!user?.id && availability.isAvailable && (remainingUses === null || remainingUses > 0);
+
+                  return (
+                    <Pressable
+                      key={String(c.id)}
+                      style={[styles.inlineCouponItem, !canUse && styles.inlineCouponItemDisabled]}
+                      onPress={() => handleUseInlineCoupon(storeId, c)}
+                    >
+                      <Text style={styles.inlineCouponTitleText} numberOfLines={1} ellipsizeMode="tail">
+                        🎫 {c.title}
+                      </Text>
+                      {!!c.description && (
+                        <Text style={styles.inlineCouponDescText} numberOfLines={2} ellipsizeMode="tail">
+                          {c.description}
+                        </Text>
+                      )}
+                      <Text style={styles.inlineCouponMetaText}>
+                        期限: {c.validUntil ? new Date(c.validUntil).toLocaleDateString('ja-JP') : '無期限'}
+                      </Text>
+                      <Text style={styles.inlineCouponMetaText}>利用可能時間: {windowInfo.windowText}</Text>
+                      <Text style={styles.inlineCouponMetaText}>
+                        {isUnlimited
+                          ? '利用回数: 制限なし'
+                          : maxUsesPerUser === null
+                            ? ''
+                            : `残り利用回数: ${remainingUses ?? 0}回`}
+                      </Text>
+                      {!availability.isAvailable && (
+                        <Text style={styles.inlineCouponsErrorText}>{availability.message || '利用可能時間外'}</Text>
+                      )}
+                    </Pressable>
+                  );
+                })
+              )}
+            </View>
+          </View>
+        );
+                </Pressable>
+              );
+            })
           )}
         </View>
-
-        {/* 店舗クーポン一覧（この画面内で展開） */}
-        {isExpanded && (
-          <View style={styles.inlineCouponsContainer}>
-            <View style={styles.inlineCouponsHeaderRow}>
-              <Text style={styles.inlineCouponsTitle}>この店舗のクーポン</Text>
-              <TouchableOpacity
-                style={styles.inlineCouponsReload}
-                onPress={(e) => {
-                  (e as any)?.stopPropagation?.();
-                  void fetchStoreCoupons(storeId);
-                }}
-              >
-                <Text style={styles.inlineCouponsReloadText}>再読み込み</Text>
-              </TouchableOpacity>
-            </View>
-
-            {isCouponsLoading ? (
-              <View style={styles.inlineCouponsLoadingRow}>
-                <ActivityIndicator size="small" color="#667eea" />
-                <Text style={styles.inlineCouponsLoadingText}>読み込み中...</Text>
-              </View>
-            ) : couponsError ? (
-              <Text style={styles.inlineCouponsErrorText}>{couponsError}</Text>
-            ) : coupons.length === 0 ? (
-              <Text style={styles.inlineCouponsEmptyText}>有効なクーポンがありません</Text>
-            ) : (
-              coupons.map((c) => {
-                const availability = getCouponAvailability({
-                  couponWeeklyRules: (c.weeklyRules as any) ?? [],
-                  storeWeeklyRules: (c.store?.couponWeeklyRules as any) ?? [],
-                  storeSpecialDates: (c.store?.couponSpecialDates as any) ?? [],
-                  storeDefaultStartTime: c.store?.couponStartTime ?? null,
-                  storeDefaultEndTime: c.store?.couponEndTime ?? null,
-                });
-
-                const windowInfo = getCouponAvailabilityWindowForToday({
-                  couponWeeklyRules: (c.weeklyRules as any) ?? [],
-                  storeWeeklyRules: (c.store?.couponWeeklyRules as any) ?? [],
-                  storeSpecialDates: (c.store?.couponSpecialDates as any) ?? [],
-                  storeDefaultStartTime: c.store?.couponStartTime ?? null,
-                  storeDefaultEndTime: c.store?.couponEndTime ?? null,
-                });
-
-                const usedCount = Array.isArray(c.usedByUsers) && c.usedByUsers.length > 0 ? c.usedByUsers[0].usedCount : 0;
-                const maxUsesPerUser = typeof c.maxUsesPerUser === 'number' ? c.maxUsesPerUser : null;
-                const isUnlimited = maxUsesPerUser === -1;
-                const remainingUses = maxUsesPerUser === null || isUnlimited ? null : Math.max(0, maxUsesPerUser - usedCount);
-                const canUse = !!user?.id && availability.isAvailable && (remainingUses === null || remainingUses > 0);
-
-                return (
-                  <Pressable
-                    key={String(c.id)}
-                    style={[styles.inlineCouponItem, !canUse && styles.inlineCouponItemDisabled]}
-                    onPress={(e) => {
-                      (e as any)?.stopPropagation?.();
-                      handleUseInlineCoupon(storeId, c);
-                    }}
-                  >
-                    <Text style={styles.inlineCouponTitleText} numberOfLines={1} ellipsizeMode="tail">
-                      🎫 {c.title}
-                    </Text>
-                    {!!c.description && (
-                      <Text style={styles.inlineCouponDescText} numberOfLines={2} ellipsizeMode="tail">
-                        {c.description}
-                      </Text>
-                    )}
-                    <Text style={styles.inlineCouponMetaText}>
-                      期限: {c.validUntil ? new Date(c.validUntil).toLocaleDateString('ja-JP') : '無期限'}
-                    </Text>
-                    <Text style={styles.inlineCouponMetaText}>利用可能時間: {windowInfo.windowText}</Text>
-                    <Text style={styles.inlineCouponMetaText}>
-                      {isUnlimited
-                        ? '利用回数: 制限なし'
-                        : maxUsesPerUser === null
-                          ? ''
-                          : `残り利用回数: ${remainingUses ?? 0}回`}
-                    </Text>
-                    {!availability.isAvailable && (
-                      <Text style={styles.inlineCouponsErrorText}>{availability.message || '利用可能時間外'}</Text>
-                    )}
-                  </Pressable>
-                );
-              })
-            )}
-          </View>
-        )}
       </TouchableOpacity>
     );
   };
@@ -754,21 +737,7 @@ export default function StoresScreen() {
         />
       </View>
 
-      {/* 学割フィルター */}
-      <View style={styles.filterContainer}>
-        <TouchableOpacity
-          style={styles.studentFilter}
-          onPress={() => setShowStudentOnly(!showStudentOnly)}
-        >
-          <View style={[
-            styles.checkbox,
-            showStudentOnly && styles.checkboxChecked
-          ]}>
-            {showStudentOnly && <Text style={styles.checkmark}>✓</Text>}
-          </View>
-          <Text style={styles.studentFilterText}>🎓 学割のある店舗のみ表示</Text>
-        </TouchableOpacity>
-      </View>
+      {/* 学割フィルター削除済み */}
 
       {/* 店舗リスト */}
       {isLoading && stores.length === 0 ? (
