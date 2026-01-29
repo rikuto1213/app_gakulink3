@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Vibration } from 'react-native';
 import { Audio } from 'expo-av';
+import * as SecureStore from 'expo-secure-store';
 import {
   View,
   Text,
@@ -68,6 +69,7 @@ export default function StoresScreen() {
   const [isFavoriteUpdating, setIsFavoriteUpdating] = useState(false);
   const [favoriteUpdatingName, setFavoriteUpdatingName] = useState<string>('');
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [showUsageGuide, setShowUsageGuide] = useState(false);
 
   // expandedStoreIdは不要になる
   const [couponsByStoreId, setCouponsByStoreId] = useState<Record<string, StoreCouponListItem[]>>({});
@@ -100,6 +102,39 @@ export default function StoresScreen() {
     await loadStores();
     await loadFavorites();
     setRefreshing(false);
+  };
+
+  useEffect(() => {
+    const checkUsageGuide = async () => {
+      if (userType !== 'user' || !user?.id) {
+        setShowUsageGuide(false);
+        return;
+      }
+
+      try {
+        const guideKey = `usageGuideShown:${user.id}`;
+        const hasShown = await SecureStore.getItemAsync(guideKey);
+        if (!hasShown) {
+          setShowUsageGuide(true);
+        }
+      } catch (error) {
+        console.error('Failed to check usage guide flag:', error);
+      }
+    };
+
+    checkUsageGuide();
+  }, [userType, user?.id]);
+
+  const closeUsageGuide = async () => {
+    setShowUsageGuide(false);
+    if (!user?.id) return;
+
+    try {
+      const guideKey = `usageGuideShown:${user.id}`;
+      await SecureStore.setItemAsync(guideKey, 'true');
+    } catch (error) {
+      console.error('Failed to save usage guide flag:', error);
+    }
   };
 
   const openAccount = () => setIsAccountOpen(true);
@@ -490,6 +525,28 @@ export default function StoresScreen() {
       )}
       <Modal
         transparent
+        visible={showUsageGuide}
+        animationType="fade"
+        onRequestClose={closeUsageGuide}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.usageGuideCard}>
+            <Text style={styles.usageGuideTitle}>gakulinkの使い方</Text>
+            <Text style={styles.usageGuideSubtitle}>まずはここからチェックしましょう</Text>
+            <View style={styles.usageGuideList}>
+              <Text style={styles.usageGuideItem}>1. 検索やカテゴリでお店を探す</Text>
+              <Text style={styles.usageGuideItem}>2. 気になるお店は♡でお気に入り登録</Text>
+              <Text style={styles.usageGuideItem}>3. クーポンをタップしてその場で利用</Text>
+              <Text style={styles.usageGuideItem}>4. 学割情報タブでお得情報を確認</Text>
+            </View>
+            <TouchableOpacity style={styles.usageGuideButton} onPress={closeUsageGuide}>
+              <Text style={styles.usageGuideButtonText}>はじめる</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        transparent
         visible={isFavoriteUpdating}
         animationType="fade"
         onRequestClose={() => {
@@ -853,6 +910,48 @@ const styles = StyleSheet.create({
     marginTop: 6,
     fontSize: 12,
     color: '#64748b',
+  },
+  usageGuideCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
+    paddingVertical: 24,
+    paddingHorizontal: 20,
+    alignItems: 'stretch',
+  },
+  usageGuideTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#1a202c',
+    textAlign: 'center',
+  },
+  usageGuideSubtitle: {
+    marginTop: 6,
+    fontSize: 13,
+    color: '#64748b',
+    textAlign: 'center',
+  },
+  usageGuideList: {
+    marginTop: 16,
+    gap: 10,
+  },
+  usageGuideItem: {
+    fontSize: 14,
+    color: '#334155',
+    lineHeight: 20,
+  },
+  usageGuideButton: {
+    marginTop: 20,
+    backgroundColor: '#667eea',
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  usageGuideButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '700',
   },
 
   accountOverlay: {
