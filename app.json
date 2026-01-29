@@ -1,18 +1,19 @@
 {
   "expo": {
     "name": "GakuLink",
-    "slug": "GakuLink",
+    "slug": "app_gakulink",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "scheme": "gakulink",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
+        "splash": {
+          "image": "./assets/splash.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
+        },
+        "icon": "./assets/splash.png",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.gakulink.app",
