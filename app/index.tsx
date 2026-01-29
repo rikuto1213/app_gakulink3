@@ -2,35 +2,37 @@
 import { useEffect } from 'react';
 import { useRouter } from 'expo-router';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { useAuthStore } from '@/store/authStore';
 
 export default function Index() {
   const router = useRouter();
+  const checkAuth = useAuthStore((state) => state.checkAuth);
 
   useEffect(() => {
-    // TODO: 認証状態をチェック
-    // const checkAuth = async () => {
-    //   const token = await SecureStore.getItemAsync('authToken');
-    //   const userType = await SecureStore.getItemAsync('userType');
-    //   
-    //   if (token) {
-    //     if (userType === 'store') {
-    //       router.replace('/(store)/coupons');
-    //     } else {
-    //       router.replace('/(user)/stores');
-    //     }
-    //   } else {
-    //     router.replace('/(auth)/welcome');
-    //   }
-    // };
-    // checkAuth();
+    let isMounted = true;
+    const run = async () => {
+      await checkAuth();
+      if (!isMounted) {
+        return;
+      }
 
-    // 仮の処理: ウェルカム画面に遷移
-    const timer = setTimeout(() => {
-      router.replace('/(auth)/welcome');
-    }, 500);
+      const { isAuthenticated, userType } = useAuthStore.getState();
 
-    return () => clearTimeout(timer);
-  }, []);
+      if (isAuthenticated && userType === 'store') {
+        router.replace('/(store)/coupons');
+      } else if (isAuthenticated && userType === 'user') {
+        router.replace('/(user)/stores');
+      } else {
+        router.replace('/(auth)/welcome');
+      }
+    };
+
+    run();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [checkAuth, router]);
 
   return (
     <View style={styles.container}>
