@@ -106,11 +106,15 @@ export default function StoresScreen() {
 
   useEffect(() => {
     const checkUsageGuide = async () => {
-      if (userType !== 'user' || !user?.id) {
+      if (
+        userType !== 'user' ||
+        !user?.id ||
+        typeof user.id !== 'string' ||
+        !/^[a-zA-Z0-9._-]+$/.test(user.id)
+      ) {
         setShowUsageGuide(false);
         return;
       }
-
       try {
         const guideKey = `usageGuideShown:${user.id}`;
         const hasShown = await SecureStore.getItemAsync(guideKey);
@@ -127,8 +131,7 @@ export default function StoresScreen() {
 
   const closeUsageGuide = async () => {
     setShowUsageGuide(false);
-    if (!user?.id) return;
-
+    if (!user?.id || typeof user.id !== 'string' || !/^[a-zA-Z0-9._-]+$/.test(user.id)) return;
     try {
       const guideKey = `usageGuideShown:${user.id}`;
       await SecureStore.setItemAsync(guideKey, 'true');

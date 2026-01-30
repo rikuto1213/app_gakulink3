@@ -1,5 +1,6 @@
 // app/(user)/map.tsx (API接続版)
-import React, { useState, useEffect } from 'react';
+
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,6 +12,7 @@ import {
   SafeAreaView,
 } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import { Image } from 'react-native';
 import { useStoreStore } from '@/store/storeStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -32,11 +34,61 @@ const INITIAL_REGION = {
 export default function MapScreen() {
   const { stores, fetchStores, isLoading } = useStoreStore();
   const [selectedStore, setSelectedStore] = useState<any | null>(null);
-  // const [showStudentOnly, setShowStudentOnly] = useState(false);
+  const mapRef = useRef<MapView>(null);
   const insets = useSafeAreaInsets();
 
   const overlayHeaderHeight = insets.top + HEADER_MIN_HEIGHT;
 
+  useEffect(() => {
+    fetchStores();
+  }, []);
+
+  useEffect(() => {
+    if (selectedStore && mapRef.current) {
+      mapRef.current.animateToRegion({
+        latitude: selectedStore.lat,
+        longitude: selectedStore.lng,
+        latitudeDelta: 0.01,
+        longitudeDelta: 0.01,
+      }, 350);
+    }
+  }, [selectedStore]);
+
+  return (
+    <View style={styles.container}>
+      {/* 地図 */}
+      <MapView
+        provider={PROVIDER_GOOGLE}
+        style={styles.map}
+        initialRegion={INITIAL_REGION}
+        showsUserLocation
+        showsMyLocationButton
+      >
+        {filteredStores.map((store) => (
+          <Marker
+            key={store.id}
+            coordinate={{
+              latitude: store.lat!,
+              longitude: store.lng!,
+            }}
+            onPress={() => {
+              setSelectedStore(store);
+            }}
+          >
+            <View style={styles.markerContainer}>
+              <Image
+                source={getPinImage(store.category)}
+                style={selectedStore && selectedStore.id === store.id ? { width: 54, height: 54 } : { width: 40, height: 40 }}
+                resizeMode="contain"
+              />
+              {/* クーポン件数バッジは非表示 */}
+            </View>
+          </Marker>
+        ))}
+      </MapView>
+
+
+  const overlayHeaderHeight = insets.top + HEADER_MIN_HEIGHT;
   useEffect(() => {
     fetchStores();
   }, []);
@@ -46,15 +98,22 @@ export default function MapScreen() {
     return true;
   });
 
-  const getMarkerEmoji = (category: string) => {
-    const emojiMap: { [key: string]: string } = {
-      'カフェ': '☕',
-      'ラーメン': '🍜',
-      'イタリアン': '🍕',
-      'ファストフード': '🍔',
-      '和食': '🍣',
-    };
-    return emojiMap[category] || '🏪';
+  // カテゴリごとにピン画像を返す
+  const getPinImage = (category: string) => {
+    switch (category) {
+      case 'カフェ':
+        return require('@/assets/pins/cafe.png');
+      case '寿司':
+        return require('@/assets/pins/sushi.png');
+      case '飲み屋':
+        return require('@/assets/pins/nomiya.png');
+      case 'ラーメン':
+        return require('@/assets/pins/ra-men.png');
+      case '定食':
+        return require('@/assets/pins/teishoku.png');
+      default:
+        return require('@/assets/pins/cafe.png'); // デフォルト
+    }
   };
 
   if (isLoading && stores.length === 0) {
@@ -83,22 +142,17 @@ export default function MapScreen() {
               latitude: store.lat!,
               longitude: store.lng!,
             }}
-            onPress={() => setSelectedStore(store)}
+            onPress={() => {
+              setSelectedStore(store);
+            }}
           >
             <View style={styles.markerContainer}>
-              <View style={[
-                styles.marker,
-                store.discount?.includes('学割') && styles.markerStudent
-              ]}>
-                <Text style={styles.markerText}>
-                  {getMarkerEmoji(store.category)}
-                </Text>
-              </View>
-                {(store.activeCoupons ?? 0) > 0 && (
-                <View style={styles.markerBadge}>
-                    <Text style={styles.markerBadgeText}>{store.activeCoupons ?? 0}</Text>
-                </View>
-              )}
+              <Image
+                source={getPinImage(store.category)}
+                style={selectedStore && selectedStore.id === store.id ? { width: 54, height: 54 } : { width: 40, height: 40 }}
+                resizeMode="contain"
+              />
+              {/* クーポン件数バッジは非表示 */}
             </View>
           </Marker>
         ))}
@@ -123,62 +177,42 @@ export default function MapScreen() {
         ))}
       </View>
 
-      {/* 店舗情報カード */}
+      {/* 店舗画像＆クーポン情報（左上表示） */}
       {selectedStore && (
-        <View style={styles.storeInfoCard}>
+          <View style={[styles.selectedStorePanel, { top: overlayHeaderHeight + 8 }]}>
           <TouchableOpacity
-            style={styles.closeButton}
+            style={styles.closeButtonSmall}
             onPress={() => setSelectedStore(null)}
           >
             <Text style={styles.closeButtonText}>✕</Text>
           </TouchableOpacity>
-
-          <View style={styles.cardContent}>
-            <View style={styles.cardHeader}>
-              <View style={styles.cardTitleContainer}>
-                <Text style={styles.cardTitle}>{selectedStore.name}</Text>
-                {selectedStore.discount?.includes('学割') && (
-                  <View style={styles.studentTag}>
-                    <Text style={styles.studentTagText}>🎓 学割</Text>
-                  </View>
-                )}
-              </View>
-              <Text style={styles.cardCategory}>{selectedStore.category}</Text>
-            </View>
-
-            {(selectedStore.activeCoupons ?? 0) > 0 && (
-              <View style={styles.cardCoupons}>
-                <View style={styles.couponBadge}>
-                  <Text style={styles.couponBadgeText}>
-                    🎫 {selectedStore.activeCoupons ?? 0}件のクーポン
-                  </Text>
-                </View>
+          {/* 店舗画像 */}
+          <View style={styles.selectedStoreImageWrap}>
+            {selectedStore.image && typeof selectedStore.image === 'string' && selectedStore.image.startsWith('http') ? (
+              <Image source={{ uri: selectedStore.image }} style={styles.selectedStoreImage} resizeMode="contain" />
+            ) : (
+              <View style={[styles.selectedStoreImage, {backgroundColor:'#f1f5f9',justifyContent:'center',alignItems:'center'}]}>
+                <Text style={{fontSize:32}}>🏪</Text>
               </View>
             )}
-
-            <View style={styles.cardActions}>
-              <TouchableOpacity
-                style={styles.directionButton}
-                onPress={() => {
-                  // TODO: マップアプリで経路案内
-                  Alert.alert('ルート案内', '地図アプリで開きます');
-                }}
-              >
-                <Text style={styles.directionButtonText}>🧭 ルート案内</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.detailButton}
-                onPress={() => {
-                  // TODO: 店舗詳細画面に遷移
-                  console.log('店舗詳細:', selectedStore.id);
-                }}
-              >
-                <Text style={styles.detailButtonText}>詳細を見る</Text>
-              </TouchableOpacity>
-            </View>
           </View>
+          {/* 店舗名 */}
+          <Text style={styles.selectedStoreName}>{selectedStore.name}</Text>
+          {/* クーポン一覧 */}
+          {Array.isArray(selectedStore.coupons) && selectedStore.coupons.length > 0 ? (
+            <View style={styles.selectedStoreCoupons}>
+              {selectedStore.coupons.map((coupon:any) => (
+                <View key={coupon.id} style={styles.selectedStoreCouponCard}>
+                  <Text style={styles.selectedStoreCouponName}>{coupon.name}</Text>
+                  <Text style={styles.selectedStoreCouponDesc}>{coupon.description}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={styles.selectedStoreNoCoupon}>クーポンはありません</Text>
+          )}
         </View>
+
       )}
     </View>
   );
@@ -209,6 +243,83 @@ const styles = StyleSheet.create({
       fontSize: 13,
       fontWeight: 'bold',
       color: '#166534',
+    },
+    selectedStorePanel: {
+      position: 'absolute',
+      top: 12,
+      left: 12,
+      backgroundColor: '#fff',
+      borderRadius: 12,
+      padding: 10,
+      minWidth: 140,
+      maxWidth: 200,
+      zIndex: 20,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.12,
+      shadowRadius: 6,
+      elevation: 6,
+    },
+    closeButtonSmall: {
+      position: 'absolute',
+      top: 4,
+      right: 4,
+      zIndex: 2,
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: '#f1f5f9',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    selectedStoreImageWrap: {
+      width: 60,
+      height: 48,
+      borderRadius: 8,
+      overflow: 'hidden',
+      marginBottom: 4,
+      backgroundColor: '#f1f5f9',
+      alignSelf: 'center',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    selectedStoreImage: {
+      width: '100%',
+      height: '100%',
+      // borderRadiusはwrapで制御
+      resizeMode: 'contain',
+    },
+    selectedStoreName: {
+      fontSize: 13,
+      fontWeight: 'bold',
+      color: '#1a202c',
+      marginBottom: 4,
+      textAlign: 'center',
+    },
+    selectedStoreCoupons: {
+      marginTop: 2,
+      marginBottom: 2,
+    },
+    selectedStoreCouponCard: {
+      backgroundColor: '#fef3c7',
+      borderRadius: 6,
+      padding: 5,
+      marginBottom: 3,
+    },
+    selectedStoreCouponName: {
+      fontSize: 11,
+      fontWeight: 'bold',
+      color: '#92400e',
+    },
+    selectedStoreCouponDesc: {
+      fontSize: 10,
+      color: '#92400e',
+    },
+    selectedStoreNoCoupon: {
+      fontSize: 10,
+      color: '#64748b',
+      textAlign: 'center',
+      marginTop: 4,
     },
   container: { flex: 1 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8fafc' },

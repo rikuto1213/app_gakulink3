@@ -176,9 +176,7 @@ export default function FavoritesScreen() {
                 <Text style={styles.ratingText}>{item.rating.toFixed(1)}</Text>
               </View>
             )}
-            {item.distance !== undefined && (
-              <Text style={styles.distance}>📍 {item.distance.toFixed(1)}km</Text>
-            )}
+            {/* 距離表示は不要なので削除 */}
           </View>
 
           <Text style={styles.address} numberOfLines={1}>{item.location}</Text>
@@ -195,7 +193,7 @@ export default function FavoritesScreen() {
           </View>
           <TouchableOpacity
             style={styles.viewButton}
-            onPress={() => handleStorePress(item.id)}
+            onPress={() => router.push(`/(user)/store/${item.id}`)}
           >
             <Text style={styles.viewButtonText}>詳細を見る →</Text>
           </TouchableOpacity>
