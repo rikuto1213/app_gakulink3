@@ -2,7 +2,7 @@
   "expo": {
     "name": "GakuLink",
     "slug": "app_gakulink",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -13,11 +13,11 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         },
-        "icon": "./assets/splash.png",
+        "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.gakulink.app",
-      "buildNumber": "9",
+      "buildNumber": "1.0.1",
       "config": {
         "googleMapsApiKey": "AIzaSyCbkDf6pvsx9Sq_zyvrMVcWVa45OlIvWFs"
       },
