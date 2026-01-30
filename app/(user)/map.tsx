@@ -54,45 +54,6 @@ export default function MapScreen() {
     }
   }, [selectedStore]);
 
-  return (
-    <View style={styles.container}>
-      {/* 地図 */}
-      <MapView
-        provider={PROVIDER_GOOGLE}
-        style={styles.map}
-        initialRegion={INITIAL_REGION}
-        showsUserLocation
-        showsMyLocationButton
-      >
-        {filteredStores.map((store) => (
-          <Marker
-            key={store.id}
-            coordinate={{
-              latitude: store.lat!,
-              longitude: store.lng!,
-            }}
-            onPress={() => {
-              setSelectedStore(store);
-            }}
-          >
-            <View style={styles.markerContainer}>
-              <Image
-                source={getPinImage(store.category)}
-                style={selectedStore && selectedStore.id === store.id ? { width: 54, height: 54 } : { width: 40, height: 40 }}
-                resizeMode="contain"
-              />
-              {/* クーポン件数バッジは非表示 */}
-            </View>
-          </Marker>
-        ))}
-      </MapView>
-
-
-  const overlayHeaderHeight = insets.top + HEADER_MIN_HEIGHT;
-  useEffect(() => {
-    fetchStores();
-  }, []);
-
   const filteredStores = stores.filter(store => {
     if (!store.lat || !store.lng) return false;
     return true;
