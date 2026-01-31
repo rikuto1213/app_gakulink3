@@ -332,14 +332,16 @@ export default function StoresScreen() {
     );
   };
 
-  const filteredStores = stores.filter((store) => {
-    const matchesSearch = searchQuery
-      ? store.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        store.category.toLowerCase().includes(searchQuery.toLowerCase())
-      : true;
-    const matchesCategory = selectedCategory === 'すべて' || store.category === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
+  const filteredStores = stores
+    .filter((store) => {
+      const matchesSearch = searchQuery
+        ? store.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          store.category.toLowerCase().includes(searchQuery.toLowerCase())
+        : true;
+      const matchesCategory = selectedCategory === 'すべて' || store.category === selectedCategory;
+      return matchesSearch && matchesCategory;
+    })
+    .sort((a, b) => (b.favoriteCount || 0) - (a.favoriteCount || 0));
 
   const renderStoreCard = ({ item }: { item: any }) => {
     const storeId = String(item.id);
