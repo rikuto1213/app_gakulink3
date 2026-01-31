@@ -116,7 +116,7 @@ export default function StoresScreen() {
         return;
       }
       try {
-        const guideKey = `usageGuideShown:${user.id}`;
+        const guideKey = `usageGuideShown_${user.id}`;
         const hasShown = await SecureStore.getItemAsync(guideKey);
         if (!hasShown) {
           setShowUsageGuide(true);
@@ -133,7 +133,7 @@ export default function StoresScreen() {
     setShowUsageGuide(false);
     if (!user?.id || typeof user.id !== 'string' || !/^[a-zA-Z0-9._-]+$/.test(user.id)) return;
     try {
-      const guideKey = `usageGuideShown:${user.id}`;
+      const guideKey = `usageGuideShown_${user.id}`;
       await SecureStore.setItemAsync(guideKey, 'true');
     } catch (error) {
       console.error('Failed to save usage guide flag:', error);
