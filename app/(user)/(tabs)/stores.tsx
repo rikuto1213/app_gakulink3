@@ -26,6 +26,7 @@ import { useFavoriteStore } from '@/store/favoriteStore';
 import { useAuthStore } from '@/store/authStore';
 import { authService, apiClient } from '@/services';
 import { getCouponAvailability, getCouponAvailabilityWindowForToday } from '@/utils/couponAvailability';
+import { Colors } from '@/constants/colors';
 import {
   HEADER_CONTENT_MAX_WIDTH,
   HEADER_MIN_HEIGHT,
@@ -33,6 +34,10 @@ import {
   HEADER_PADDING_HORIZONTAL,
   HEADER_PADDING_TOP,
 } from '@/constants/layout';
+
+const ACCENT_COLOR = Colors.success;
+const ACCENT_SOFT_BG = '#dcfce7';
+const ACCENT_DARK_TEXT = '#166534';
 
 const CATEGORIES = ['すべて', 'カフェ', 'ラーメン', 'イタリアン', 'ファストフード', '和食'];
 
@@ -448,7 +453,7 @@ export default function StoresScreen() {
 
           {isCouponsLoading ? (
             <View style={styles.inlineCouponsLoadingRow}>
-              <ActivityIndicator size="small" color="#667eea" />
+              <ActivityIndicator size="small" color={ACCENT_COLOR} />
               <Text style={styles.inlineCouponsLoadingText}>読み込み中...</Text>
             </View>
           ) : couponsError ? (
@@ -565,7 +570,7 @@ export default function StoresScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <ActivityIndicator size="large" color="#667eea" />
+            <ActivityIndicator size="large" color={ACCENT_COLOR} />
             <Text style={styles.modalTitle}>お気に入り更新中...</Text>
             {!!favoriteUpdatingName && (
               <Text style={styles.modalSubtitle} numberOfLines={1} ellipsizeMode="tail">
@@ -811,7 +816,7 @@ export default function StoresScreen() {
       {/* 店舗リスト */}
       {isLoading && stores.length === 0 ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#667eea" />
+          <ActivityIndicator size="large" color={ACCENT_COLOR} />
           <Text style={styles.loadingText}>読み込み中...</Text>
         </View>
       ) : (
@@ -824,7 +829,7 @@ export default function StoresScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              colors={['#667eea']}
+              colors={[ACCENT_COLOR]}
             />
           }
           ListEmptyComponent={
@@ -961,7 +966,7 @@ const styles = StyleSheet.create({
   },
   usageGuideButton: {
     marginTop: 20,
-    backgroundColor: '#667eea',
+    backgroundColor: ACCENT_COLOR,
     paddingVertical: 12,
     borderRadius: 12,
     alignItems: 'center',
@@ -1062,10 +1067,10 @@ const styles = StyleSheet.create({
     color: '#b91c1c',
   },
   accountPrimaryButton: {
-    backgroundColor: '#e0e7ff',
+    backgroundColor: ACCENT_SOFT_BG,
   },
   accountPrimaryText: {
-    color: '#3730a3',
+    color: ACCENT_DARK_TEXT,
   },
   searchContainer: {
     backgroundColor: '#ffffff',
@@ -1114,7 +1119,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   categoryChipActive: {
-    backgroundColor: '#667eea',
+    backgroundColor: ACCENT_COLOR,
   },
   categoryChipText: {
     fontSize: 14,
@@ -1146,8 +1151,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   checkboxChecked: {
-    backgroundColor: '#667eea',
-    borderColor: '#667eea',
+    backgroundColor: ACCENT_COLOR,
+    borderColor: ACCENT_COLOR,
   },
   checkmark: {
     color: '#ffffff',
@@ -1229,7 +1234,7 @@ const styles = StyleSheet.create({
   },
   storeCategory: {
     fontSize: 12,
-    color: '#667eea',
+    color: ACCENT_COLOR,
     fontWeight: '600',
     marginBottom: 4,
   },
@@ -1305,12 +1310,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: 10,
-    backgroundColor: '#e0e7ff',
+    backgroundColor: ACCENT_SOFT_BG,
   },
   inlineCouponsReloadText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#3730a3',
+    color: ACCENT_DARK_TEXT,
   },
   inlineCouponsLoadingRow: {
     flexDirection: 'row',

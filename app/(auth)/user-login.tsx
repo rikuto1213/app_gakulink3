@@ -29,7 +29,7 @@ export default function UserLoginScreen() {
 
     try {
       await loginUser(email, password);
-      router.replace('/(user)/stores');
+      router.replace('/stores');
     } catch (error) {
       Alert.alert('エラー', 'メールアドレスまたはパスワードが正しくありません');
     }
@@ -116,7 +116,7 @@ export default function UserLoginScreen() {
               style={[styles.registerButton, { marginTop: 8, borderColor: '#a0aec0' }]}
               onPress={() => {
                 loginGuest();
-                router.replace('/(user)/stores');
+                router.replace('/stores');
               }}
             >
               <Text style={[styles.registerButtonText, { color: '#a0aec0' }]}>ゲストで使う</Text>
