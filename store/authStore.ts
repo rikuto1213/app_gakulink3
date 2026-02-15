@@ -184,6 +184,9 @@ export const useAuthStore = create<AuthState>((set) => ({
           isLoading: false,
         });
       } else {
+        // 認証APIが失敗したケースでも保存済みトークンが残ると、
+        // 次回起動時に同じ /api/auth/me 呼び出しを繰り返してしまうためクリアする
+        await authService.logout();
         set({
           user: null,
           storeUser: null,
