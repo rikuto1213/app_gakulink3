@@ -12,10 +12,8 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import Constants from 'expo-constants';
 import { useAuthStore } from '@/store/authStore';
-
-const API_URL = Constants.expoConfig?.extra?.apiUrl || process.env.EXPO_PUBLIC_API_URL || 'https://gakulink-backend.vercel.app';
+import { Colors } from '@/constants/colors';
 
 export default function UserLoginScreen() {
   const { loginUser, loginGuest, isLoading } = useAuthStore();
@@ -130,6 +128,8 @@ export default function UserLoginScreen() {
   );
 }
 
+const ACCENT_COLOR = Colors.success;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     fontSize: 16,
-    color: '#667eea',
+    color: ACCENT_COLOR,
     fontWeight: '600',
   },
   title: {
@@ -189,16 +189,16 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   forgotPasswordText: {
-    color: '#667eea',
+    color: ACCENT_COLOR,
     fontSize: 14,
     fontWeight: '600',
   },
   loginButton: {
-    backgroundColor: '#667eea',
+    backgroundColor: ACCENT_COLOR,
     paddingVertical: 16,
     borderRadius: 12,
     alignItems: 'center',
-    shadowColor: '#667eea',
+    shadowColor: ACCENT_COLOR,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -232,10 +232,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     borderWidth: 2,
-    borderColor: '#667eea',
+    borderColor: ACCENT_COLOR,
   },
   registerButtonText: {
-    color: '#667eea',
+    color: ACCENT_COLOR,
     fontSize: 16,
     fontWeight: '600',
   },

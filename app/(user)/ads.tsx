@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import apiClient from '@/services/api';
 import {
+  HEADER_CONTENT_MAX_WIDTH,
   HEADER_MIN_HEIGHT,
   HEADER_PADDING_BOTTOM,
   HEADER_PADDING_HORIZONTAL,
@@ -104,8 +105,10 @@ export default function AdsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>📣 広告</Text>
-        <Text style={styles.headerSubtitle}>おすすめ情報</Text>
+        <View style={styles.headerInner}>
+          <Text style={styles.headerTitle}>📣お知らせ</Text>
+          <Text style={styles.headerSubtitle}>おすすめ情報</Text>
+        </View>
       </View>
 
       <ScrollView
@@ -114,7 +117,7 @@ export default function AdsScreen() {
       >
         {items.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyText}>広告がありません</Text>
+            <Text style={styles.emptyText}>お知らせがありません</Text>
           </View>
         ) : (
           <View style={styles.list}>
@@ -128,7 +131,7 @@ export default function AdsScreen() {
                   if (ad.store?.name) lines.push(`店舗: ${ad.store.name}`);
                   lines.push(`タイトル: ${ad.title}`);
                   if (ad.description) lines.push(`内容: ${ad.description}`);
-                  Alert.alert('広告', lines.join('\n'));
+                  Alert.alert('お知らせ', lines.join('\n'));
                 }}
               >
                 <View style={styles.cardRow}>
@@ -169,11 +172,17 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: '#ffffff',
     minHeight: HEADER_MIN_HEIGHT,
-    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingHorizontal: 0,
     paddingTop: HEADER_PADDING_TOP,
     paddingBottom: HEADER_PADDING_BOTTOM,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
+    alignItems: 'center',
+  },
+  headerInner: {
+    width: '100%',
+    maxWidth: HEADER_CONTENT_MAX_WIDTH,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
   },
   headerTitle: { fontSize: 28, fontWeight: 'bold', color: '#1a202c', marginBottom: 4 },
   headerSubtitle: { fontSize: 14, color: '#64748b' },

@@ -17,6 +17,7 @@ import { useFavoriteStore } from '@/store/favoriteStore';
 import { useAuthStore } from '@/store/authStore';
 import type { StoreWithDistance } from '@/types';
 import {
+  HEADER_CONTENT_MAX_WIDTH,
   HEADER_MIN_HEIGHT,
   HEADER_PADDING_BOTTOM,
   HEADER_PADDING_HORIZONTAL,
@@ -193,7 +194,12 @@ export default function FavoritesScreen() {
           </View>
           <TouchableOpacity
             style={styles.viewButton}
-            onPress={() => router.push(`/(user)/store/${item.id}`)}
+            onPress={() =>
+              router.push({
+                pathname: '/(user)/store/[storeId]',
+                params: { storeId: item.id },
+              })
+            }
           >
             <Text style={styles.viewButtonText}>詳細を見る →</Text>
           </TouchableOpacity>
@@ -206,10 +212,12 @@ export default function FavoritesScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <View style={styles.headerTop}>
-            <Text style={styles.headerTitle}>❤️ お気に入り</Text>
+          <View style={styles.headerInner}>
+            <View style={styles.headerTop}>
+              <Text style={styles.headerTitle}>❤️ お気に入り</Text>
+            </View>
+            <Text style={styles.headerSubtitle}>お気に入りの店舗</Text>
           </View>
-          <Text style={styles.headerSubtitle}>お気に入りの店舗</Text>
         </View>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#667eea" />
@@ -223,13 +231,15 @@ export default function FavoritesScreen() {
     <SafeAreaView style={styles.container}>
       {/* ヘッダー */}
       <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <Text style={styles.headerTitle}>❤️ お気に入り</Text>
-          <View style={styles.countBadge}>
-            <Text style={styles.countBadgeText}>{favorites.length}件</Text>
+        <View style={styles.headerInner}>
+          <View style={styles.headerTop}>
+            <Text style={styles.headerTitle}>❤️ お気に入り</Text>
+            <View style={styles.countBadge}>
+              <Text style={styles.countBadgeText}>{favorites.length}件</Text>
+            </View>
           </View>
+          <Text style={styles.headerSubtitle}>お気に入りの店舗</Text>
         </View>
-        <Text style={styles.headerSubtitle}>お気に入りの店舗</Text>
       </View>
 
       {/* 通知設定 */}
@@ -288,11 +298,17 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: '#e6f7e6',
     minHeight: HEADER_MIN_HEIGHT,
-    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingHorizontal: 0,
     paddingTop: HEADER_PADDING_TOP,
     paddingBottom: HEADER_PADDING_BOTTOM,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
+    alignItems: 'center',
+  },
+  headerInner: {
+    width: '100%',
+    maxWidth: HEADER_CONTENT_MAX_WIDTH,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
   },
   headerTop: {
     flexDirection: 'row',

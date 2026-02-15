@@ -16,6 +16,7 @@ import {
 import apiClient from '@/services/api';
 import type { StudentDiscount } from '@/types';
 import {
+  HEADER_CONTENT_MAX_WIDTH,
   HEADER_MIN_HEIGHT,
   HEADER_PADDING_BOTTOM,
   HEADER_PADDING_HORIZONTAL,
@@ -24,6 +25,8 @@ import {
 
 const JOB_TYPES = ['すべて', 'アルバイト', 'パート', '正社員'];
 type TopTab = 'jobs' | 'ads';
+
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://gakulink-backend.vercel.app';
 
 type PublicAd = {
   id: number;
@@ -92,7 +95,8 @@ export default function JobsScreen() {
   const fetchJobs = async () => {
     try {
       setError(null);
-      const response = await apiClient.get<any>('/api/jobs');
+      // 店舗画像を表示するため store 情報も含める
+      const response = await apiClient.get<any>('/api/jobs?includeStore=true');
       
       if (response.success && response.data) {
         setJobs(response.data.jobs || []);
@@ -145,7 +149,8 @@ export default function JobsScreen() {
   };
 
   const findStudentDiscountForJob = (job: any): StudentDiscount | null => {
-    const storeName = typeof job?.storeName === 'string' ? job.storeName.trim() : '';
+    const storeNameCandidate = job?.store?.name ?? job?.storeName;
+    const storeName = typeof storeNameCandidate === 'string' ? storeNameCandidate.trim() : '';
     if (!storeName) return null;
 
     const storeNameLower = storeName.toLowerCase();
@@ -171,114 +176,183 @@ export default function JobsScreen() {
   };
 
   const filteredJobs = jobs.filter((job) => {
+    const storeNameCandidate = job?.store?.name ?? job?.storeName ?? '';
+    const titleCandidate = job?.title ?? '';
     const matchesSearch = searchQuery
-      ? job.storeName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        job.title.toLowerCase().includes(searchQuery.toLowerCase())
+      ? String(storeNameCandidate).toLowerCase().includes(searchQuery.toLowerCase()) ||
+        String(titleCandidate).toLowerCase().includes(searchQuery.toLowerCase())
       : true;
     const matchesType = selectedType === 'すべて' || selectedType === 'アルバイト';
     return matchesSearch && matchesType;
   });
 
-  const renderJobCard = ({ item }: { item: any }) => (
-    <View style={styles.jobCard}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12 }}>
-        {/* 店舗写真（stores.tsxと同じロジック） */}
-        {item.storeImage || (item.store && item.store.image) ? (
+  const renderJobCard = ({ item }: { item: any }) => {
+    const storeName = item?.store?.name ?? item?.storeName ?? '店舗';
+    const storeCategory = item?.store?.category ?? item?.storeCategory ?? '';
+    const storeImageRaw = item?.storeImage ?? item?.store?.image ?? item?.store?.imageUrl ?? item?.storeImageUrl;
+
+    const storeImageUri =
+      typeof storeImageRaw === 'string' && storeImageRaw.trim().length > 0
+        ? storeImageRaw.startsWith('http')
+          ? storeImageRaw
+          : storeImageRaw.startsWith('/')
+            ? `${API_BASE_URL}${storeImageRaw}`
+            : null
+        : null;
+
+    const storeEmoji =
+      typeof storeImageRaw === 'string' && storeImageRaw.trim().length > 0 && !storeImageUri
+        ? storeImageRaw.trim()
+        : '🏪';
+
+    const location = item?.location ?? item?.store?.location ?? '';
+    const phone = item?.phone ?? '';
+    const description = item?.description ?? item?.notes ?? item?.workDescription ?? '';
+    const workContent = item?.workContent ?? '';
+
+    const hourlyWage = item?.hourlyWage ?? item?.wage ?? '';
+    const tags: string[] = Array.isArray(item?.tags) ? item.tags : [];
+
+    return (
+      <View style={styles.jobCard}>
+        {/* 店舗写真（カード上側に大きく表示） */}
+        {storeImageUri ? (
           <Image
-            source={{ uri: item.storeImage || (item.store && item.store.image) }}
-            style={{ width: 60, height: 60, borderRadius: 10, marginRight: 12, backgroundColor: '#f1f5f9' }}
+            source={{ uri: storeImageUri }}
+            style={styles.jobCoverImage}
             resizeMode="cover"
+            onError={(e) => {
+              console.log('🖼️ Job cover image failed to load:', {
+                uri: storeImageUri,
+                error: (e as any)?.nativeEvent,
+              });
+            }}
           />
         ) : (
-          <View style={{ width: 60, height: 60, borderRadius: 10, marginRight: 12, backgroundColor: '#f1f5f9', justifyContent: 'center', alignItems: 'center' }}>
-            <Text style={{ fontSize: 28 }}>🏪</Text>
+          <View style={styles.jobCoverPlaceholder}>
+            <Text style={styles.jobCoverPlaceholderIcon}>{storeEmoji}</Text>
           </View>
         )}
-        <View style={{ flex: 1 }}>
+
+        <View style={styles.jobCardBody}>
           <View style={styles.jobHeader}>
             <View style={styles.jobHeaderLeft}>
-              <Text style={styles.storeName}>{item.storeName}</Text>
-              <Text style={styles.storeCategory}>{item.storeCategory}</Text>
-            </View>
-            <TouchableOpacity
-              style={styles.favoriteButton}
-              onPress={() => toggleFavorite(item.id)}
-            >
-              <Text style={styles.favoriteIcon}>
-                {favoriteJobs.has(item.id) ? '❤️' : '♡'}
+              <Text style={styles.storeName} numberOfLines={1} ellipsizeMode="tail">
+                {storeName}
               </Text>
+              {!!storeCategory && (
+                <Text style={styles.storeCategory} numberOfLines={1} ellipsizeMode="tail">
+                  {storeCategory}
+                </Text>
+              )}
+            </View>
+            <TouchableOpacity style={styles.favoriteButton} onPress={() => toggleFavorite(item.id)}>
+              <Text style={styles.favoriteIcon}>{favoriteJobs.has(item.id) ? '❤️' : '♡'}</Text>
             </TouchableOpacity>
           </View>
+
           <View style={styles.jobInfo}>
-            <Text style={styles.position}>{item.title}</Text>
-            {item.hourlyWage && (
+            <Text style={styles.position} numberOfLines={2} ellipsizeMode="tail">
+              {item.title}
+            </Text>
+            {!!hourlyWage && (
               <View style={styles.salaryBadge}>
-                <Text style={styles.salaryText}>{item.hourlyWage}</Text>
+                <Text style={styles.salaryText}>{String(hourlyWage)}</Text>
               </View>
             )}
           </View>
-        </View>
-      </View>
 
-      {(() => {
-        const discount = findStudentDiscountForJob(item);
-        if (!discount) return null;
+          {(() => {
+            const discount = findStudentDiscountForJob(item);
+            if (!discount) return null;
 
         const badgeText = discount.discount
           ? `🎓 学割: ${discount.discount}`
           : '🎓 学割あり';
 
-        return (
-          <TouchableOpacity
-            style={styles.studentDiscountBadge}
-            onPress={() => {
-              const lines: string[] = [];
-              lines.push(`チェーン: ${discount.chain}`);
-              if (discount.discount) lines.push(`内容: ${discount.discount}`);
-              if (discount.requirements) lines.push(`条件: ${discount.requirements}`);
-              if (discount.description) lines.push(`詳細: ${discount.description}`);
-              if (discount.url) lines.push(`URL: ${discount.url}`);
+            return (
+              <TouchableOpacity
+                style={styles.studentDiscountBadge}
+                onPress={() => {
+                  const lines: string[] = [];
+                  lines.push(`チェーン: ${discount.chain}`);
+                  if (discount.discount) lines.push(`内容: ${discount.discount}`);
+                  if (discount.requirements) lines.push(`条件: ${discount.requirements}`);
+                  if (discount.description) lines.push(`詳細: ${discount.description}`);
+                  if (discount.url) lines.push(`URL: ${discount.url}`);
 
-              Alert.alert('学割情報', lines.join('\n'));
-            }}
-          >
-            <Text style={styles.studentDiscountText}>{badgeText}</Text>
-          </TouchableOpacity>
-        );
-      })()}
+                  Alert.alert('学割情報', lines.join('\n'));
+                }}
+              >
+                <Text style={styles.studentDiscountText}>{badgeText}</Text>
+              </TouchableOpacity>
+            );
+          })()}
 
-      <View style={styles.workInfo}>
-        <View style={styles.workInfoItem}>
-          <Text style={styles.workInfoIcon}>📍</Text>
-          <Text style={styles.workInfoText}>{item.location}</Text>
-        </View>
-        <View style={styles.workInfoItem}>
-          <Text style={styles.workInfoIcon}>👥</Text>
-          <Text style={styles.workInfoText}>{item.headcount}名募集</Text>
-        </View>
-        {item.storeDistance && (
-          <View style={styles.workInfoItem}>
-            <Text style={styles.workInfoIcon}>🚶</Text>
-            <Text style={styles.workInfoText}>{item.storeDistance.toFixed(1)}km</Text>
+          {/* 住所・電話・workContent・description */}
+          <View style={styles.workInfo}>
+            {!!location && (
+              <View style={styles.workInfoItem}>
+                <Text style={styles.workInfoIcon}>📍</Text>
+                <Text style={styles.workInfoText} numberOfLines={2} ellipsizeMode="tail">
+                  {String(location)}
+                </Text>
+              </View>
+            )}
+            {!!phone && (
+              <View style={styles.workInfoItem}>
+                <Text style={styles.workInfoIcon}>📞</Text>
+                <Text style={styles.workInfoText} numberOfLines={1} ellipsizeMode="tail">
+                  {String(phone)}
+                </Text>
+              </View>
+            )}
+            {typeof item?.headcount === 'number' && (
+              <View style={styles.workInfoItem}>
+                <Text style={styles.workInfoIcon}>👥</Text>
+                <Text style={styles.workInfoText}>{item.headcount}名募集</Text>
+              </View>
+            )}
+            {!!workContent && (
+              <View style={styles.workInfoItem}>
+                <Text style={styles.workInfoIcon}>🧾</Text>
+                <Text style={styles.workInfoText} numberOfLines={3} ellipsizeMode="tail">
+                  {String(workContent)}
+                </Text>
+              </View>
+            )}
+            {!!description && (
+              <View style={styles.workInfoItem}>
+                <Text style={styles.workInfoIcon}>📝</Text>
+                <Text style={styles.workInfoText} numberOfLines={3} ellipsizeMode="tail">
+                  {String(description)}
+                </Text>
+              </View>
+            )}
           </View>
-        )}
-      </View>
 
-      {item.tags && item.tags.length > 0 && (
-        <View style={styles.features}>
-          {item.tags.map((tag: string, index: number) => (
-            <View key={index} style={styles.featureTag}>
-              <Text style={styles.featureTagText}>{tag}</Text>
+          {/* tags */}
+          {tags.length > 0 && (
+            <View style={styles.features}>
+              {tags.map((tag: string, index: number) => (
+                <View key={`${tag}_${index}`} style={styles.featureTag}>
+                  <Text style={styles.featureTagText} numberOfLines={1} ellipsizeMode="tail">
+                    {tag}
+                  </Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
-      )}
+          )}
 
-      <View style={styles.jobFooter}>
-        <Text style={styles.postedAt}>投稿: {item.postedAt}</Text>
+          <View style={styles.jobFooter}>
+            <Text style={styles.postedAt}>
+              投稿: {item?.postedAt ?? (item?.createdAt ? new Date(item.createdAt).toLocaleDateString('ja-JP') : '-')}
+            </Text>
+          </View>
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
 
   const renderAdCard = ({ item }: { item: PublicAd }) => (
     <TouchableOpacity
@@ -317,8 +391,10 @@ export default function JobsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>💼 求人</Text>
-        <Text style={styles.headerSubtitle}>求人とお知らせを切り替え</Text>
+        <View style={styles.headerInner}>
+          <Text style={styles.headerTitle}>💼 求人</Text>
+          <Text style={styles.headerSubtitle}>求人とお知らせを切り替え</Text>
+        </View>
       </View>
 
       <View style={styles.topTabs}>
@@ -460,11 +536,17 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: '#e6f7e6',
     minHeight: HEADER_MIN_HEIGHT,
-    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingHorizontal: 0,
     paddingTop: HEADER_PADDING_TOP,
     paddingBottom: HEADER_PADDING_BOTTOM,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
+    alignItems: 'center',
+  },
+  headerInner: {
+    width: '100%',
+    maxWidth: HEADER_CONTENT_MAX_WIDTH,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
   },
   headerTitle: { fontSize: 28, fontWeight: 'bold', color: '#1a202c', marginBottom: 4 },
   headerSubtitle: { fontSize: 14, color: '#64748b' },
@@ -517,7 +599,35 @@ const styles = StyleSheet.create({
   listContent: { padding: 16 },
   listHeader: { marginBottom: 12 },
   resultCount: { fontSize: 14, fontWeight: '600', color: '#64748b' },
-  jobCard: { backgroundColor: '#ffffff', borderRadius: 16, padding: 16, marginBottom: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 3 },
+  jobCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+    overflow: 'hidden',
+  },
+  jobCoverImage: {
+    width: '100%',
+    height: 180,
+    backgroundColor: '#f1f5f9',
+  },
+  jobCoverPlaceholder: {
+    width: '100%',
+    height: 180,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  jobCoverPlaceholderIcon: {
+    fontSize: 56,
+  },
+  jobCardBody: {
+    padding: 16,
+  },
   jobHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
   jobHeaderLeft: { flex: 1 },
   storeName: { fontSize: 16, fontWeight: 'bold', color: '#1a202c', marginBottom: 2 },

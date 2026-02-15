@@ -22,6 +22,7 @@ export const authService = {
     if (response.success && response.data) {
       await apiClient.setToken(response.data.token);
       await apiClient.setUserType('user');
+      await apiClient.setLastLoginAt(Date.now());
       return response.data;
     }
     
@@ -37,6 +38,7 @@ export const authService = {
     if (response.success && response.data) {
       await apiClient.setToken(response.data.token);
       await apiClient.setUserType('user');
+      await apiClient.setLastLoginAt(Date.now());
       return response.data;
     }
     
@@ -52,6 +54,7 @@ export const authService = {
     if (response.success && response.data) {
       await apiClient.setToken(response.data.token);
       await apiClient.setUserType('store');
+      await apiClient.setLastLoginAt(Date.now());
       return response.data;
     }
     
@@ -67,6 +70,7 @@ export const authService = {
     if (response.success && response.data) {
       await apiClient.setToken(response.data.token);
       await apiClient.setUserType('store');
+      await apiClient.setLastLoginAt(Date.now());
       return response.data;
     }
     
@@ -184,5 +188,12 @@ export const authService = {
    */
   async getStoredUserType(): Promise<'user' | 'store' | null> {
     return apiClient.getUserType();
+  },
+
+  /**
+   * 保存済みの最終ログイン日時(ms)を取得
+   */
+  async getStoredLastLoginAt(): Promise<number | null> {
+    return apiClient.getLastLoginAt();
   },
 };

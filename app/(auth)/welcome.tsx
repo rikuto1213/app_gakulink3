@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
   },
   gradient: {
     flex: 1,
-    backgroundColor: '#667eea',
+    backgroundColor: '#43a047', // 緑系
   },
   content: {
     flex: 1,
@@ -73,12 +73,12 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 48,
     fontWeight: 'bold',
-    color: '#ffffff',
+    color: '#e8f5e9', // 明るい緑系
     marginBottom: 10,
   },
   tagline: {
     fontSize: 16,
-    color: '#ffffff',
+    color: '#e8f5e9',
     opacity: 0.9,
     textAlign: 'center',
   },
@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   primaryButton: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#66bb6a', // 緑系
     paddingVertical: 16,
     borderRadius: 12,
     alignItems: 'center',
@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   primaryButtonText: {
-    color: '#667eea',
+    color: '#fff',
     fontSize: 18,
     fontWeight: 'bold',
   },
@@ -107,22 +107,22 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     borderWidth: 2,
-    borderColor: '#ffffff',
+    borderColor: '#a5d6a7', // 緑系
   },
   secondaryButtonText: {
-    color: '#ffffff',
+    color: '#a5d6a7',
     fontSize: 18,
     fontWeight: '600',
   },
   storeButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    backgroundColor: 'rgba(56, 142, 60, 0.15)', // 緑系
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',
     marginTop: 20,
   },
   storeButtonText: {
-    color: '#ffffff',
+    color: '#c8e6c9',
     fontSize: 16,
     fontWeight: '600',
   },

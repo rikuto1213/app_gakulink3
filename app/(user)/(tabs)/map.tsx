@@ -8,7 +8,6 @@ import {
   StyleSheet,
   Dimensions,
   ActivityIndicator,
-  Alert,
   SafeAreaView,
 } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
@@ -16,6 +15,7 @@ import { Image } from 'react-native';
 import { useStoreStore } from '@/store/storeStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  HEADER_CONTENT_MAX_WIDTH,
   HEADER_MIN_HEIGHT,
   HEADER_PADDING_BOTTOM,
   HEADER_PADDING_HORIZONTAL,
@@ -46,8 +46,8 @@ export default function MapScreen() {
   useEffect(() => {
     if (selectedStore && mapRef.current) {
       mapRef.current.animateToRegion({
-        latitude: selectedStore.lat,
-        longitude: selectedStore.lng,
+        latitude: Number(selectedStore.lat),
+        longitude: Number(selectedStore.lng),
         latitudeDelta: 0.01,
         longitudeDelta: 0.01,
       }, 350);
@@ -90,6 +90,7 @@ export default function MapScreen() {
     <View style={styles.container}>
       {/* 地図 */}
       <MapView
+        ref={mapRef}
         provider={PROVIDER_GOOGLE}
         style={styles.map}
         initialRegion={INITIAL_REGION}
@@ -121,11 +122,13 @@ export default function MapScreen() {
 
       {/* ヘッダー */}
       <SafeAreaView style={styles.header}>
-        <View style={styles.headerContent}>
-          <Text style={styles.headerTitle}>📍 地図</Text>
-          <Text style={styles.headerSubtitle}>
-            {filteredStores.length}件の店舗
-          </Text>
+        <View style={styles.headerInner}>
+          <View style={styles.headerContent}>
+            <Text style={styles.headerTitle}>📍 地図</Text>
+            <Text style={styles.headerSubtitle}>
+              {filteredStores.length}件の店舗
+            </Text>
+          </View>
         </View>
       </SafeAreaView>
 
@@ -140,13 +143,11 @@ export default function MapScreen() {
 
       {/* 店舗画像＆クーポン情報（左上表示） */}
       {selectedStore && (
-          <View style={[styles.selectedStorePanel, { top: overlayHeaderHeight + 8 }]}>
-          <TouchableOpacity
-            style={styles.closeButtonSmall}
-            onPress={() => setSelectedStore(null)}
-          >
-            <Text style={styles.closeButtonText}>✕</Text>
-          </TouchableOpacity>
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => setSelectedStore(null)}
+          style={[styles.selectedStorePanel, { top: overlayHeaderHeight + 8 }]}
+        >
           {/* 店舗画像 */}
           <View style={styles.selectedStoreImageWrap}>
             {selectedStore.image && typeof selectedStore.image === 'string' && selectedStore.image.startsWith('http') ? (
@@ -158,21 +159,10 @@ export default function MapScreen() {
             )}
           </View>
           {/* 店舗名 */}
-          <Text style={styles.selectedStoreName}>{selectedStore.name}</Text>
-          {/* クーポン一覧 */}
-          {Array.isArray(selectedStore.coupons) && selectedStore.coupons.length > 0 ? (
-            <View style={styles.selectedStoreCoupons}>
-              {selectedStore.coupons.map((coupon:any) => (
-                <View key={coupon.id} style={styles.selectedStoreCouponCard}>
-                  <Text style={styles.selectedStoreCouponName}>{coupon.name}</Text>
-                  <Text style={styles.selectedStoreCouponDesc}>{coupon.description}</Text>
-                </View>
-              ))}
-            </View>
-          ) : (
-            <Text style={styles.selectedStoreNoCoupon}>クーポンはありません</Text>
-          )}
-        </View>
+          <Text style={styles.selectedStoreName} numberOfLines={2} ellipsizeMode="tail">
+            {selectedStore.name}
+          </Text>
+        </TouchableOpacity>
 
       )}
     </View>
@@ -211,9 +201,11 @@ const styles = StyleSheet.create({
       left: 12,
       backgroundColor: '#fff',
       borderRadius: 12,
-      padding: 10,
-      minWidth: 140,
-      maxWidth: 200,
+      padding: 6,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      maxWidth: 280,
       zIndex: 20,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 3 },
@@ -221,26 +213,12 @@ const styles = StyleSheet.create({
       shadowRadius: 6,
       elevation: 6,
     },
-    closeButtonSmall: {
-      position: 'absolute',
-      top: 4,
-      right: 4,
-      zIndex: 2,
-      width: 18,
-      height: 18,
-      borderRadius: 9,
-      backgroundColor: '#f1f5f9',
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
     selectedStoreImageWrap: {
-      width: 60,
-      height: 48,
+      width: 92,
+      height: 70,
       borderRadius: 8,
       overflow: 'hidden',
-      marginBottom: 4,
       backgroundColor: '#f1f5f9',
-      alignSelf: 'center',
       justifyContent: 'center',
       alignItems: 'center',
     },
@@ -251,36 +229,11 @@ const styles = StyleSheet.create({
       resizeMode: 'contain',
     },
     selectedStoreName: {
+      flexShrink: 1,
       fontSize: 13,
       fontWeight: 'bold',
       color: '#1a202c',
-      marginBottom: 4,
-      textAlign: 'center',
-    },
-    selectedStoreCoupons: {
-      marginTop: 2,
-      marginBottom: 2,
-    },
-    selectedStoreCouponCard: {
-      backgroundColor: '#fef3c7',
-      borderRadius: 6,
-      padding: 5,
-      marginBottom: 3,
-    },
-    selectedStoreCouponName: {
-      fontSize: 11,
-      fontWeight: 'bold',
-      color: '#92400e',
-    },
-    selectedStoreCouponDesc: {
-      fontSize: 10,
-      color: '#92400e',
-    },
-    selectedStoreNoCoupon: {
-      fontSize: 10,
-      color: '#64748b',
-      textAlign: 'center',
-      marginTop: 4,
+      lineHeight: 16,
     },
   container: { flex: 1 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8fafc' },
@@ -294,13 +247,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#e6f7e6',
     minHeight: HEADER_MIN_HEIGHT,
     paddingTop: HEADER_PADDING_TOP,
-    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingHorizontal: 0,
     paddingBottom: HEADER_PADDING_BOTTOM,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 5,
+    alignItems: 'center',
+  },
+  headerInner: {
+    width: '100%',
+    maxWidth: HEADER_CONTENT_MAX_WIDTH,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
   },
   headerContent: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerTitle: { fontSize: 24, fontWeight: 'bold', color: '#1a202c' },

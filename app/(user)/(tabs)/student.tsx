@@ -16,6 +16,7 @@ import {
 import apiClient from '@/services/api';
 import type { StudentDiscount } from '@/types/coupon';
 import {
+  HEADER_CONTENT_MAX_WIDTH,
   HEADER_MIN_HEIGHT,
   HEADER_PADDING_BOTTOM,
   HEADER_PADDING_HORIZONTAL,
@@ -167,13 +168,15 @@ export default function StudentScreen() {
     <SafeAreaView style={styles.container}>
       {/* ヘッダー */}
       <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <Text style={styles.headerTitle}>🎓 学割情報</Text>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{discounts.length}件</Text>
+        <View style={styles.headerInner}>
+          <View style={styles.headerTop}>
+            <Text style={styles.headerTitle}>🎓 学割情報</Text>
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{discounts.length}件</Text>
+            </View>
           </View>
+          <Text style={styles.headerSubtitle}>チェーン別の学生向け割引情報</Text>
         </View>
-        <Text style={styles.headerSubtitle}>チェーン別の学生向け割引情報</Text>
       </View>
 
       {/* 検索 */}
@@ -274,11 +277,17 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: '#e6f7e6', // 淡い緑
     minHeight: HEADER_MIN_HEIGHT,
-    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingHorizontal: 0,
     paddingTop: HEADER_PADDING_TOP,
     paddingBottom: HEADER_PADDING_BOTTOM,
     borderBottomWidth: 1,
     borderBottomColor: '#bbf7d0', // 緑系
+    alignItems: 'center',
+  },
+  headerInner: {
+    width: '100%',
+    maxWidth: HEADER_CONTENT_MAX_WIDTH,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
   },
   headerTop: {
     flexDirection: 'row',

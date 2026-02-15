@@ -4,6 +4,13 @@ import { View, Text, StyleSheet, SafeAreaView, FlatList } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useStoreStore } from '@/store/storeStore';
 import { useCouponStore } from '@/store/couponStore';
+import {
+  HEADER_CONTENT_MAX_WIDTH,
+  HEADER_MIN_HEIGHT,
+  HEADER_PADDING_BOTTOM,
+  HEADER_PADDING_HORIZONTAL,
+  HEADER_PADDING_TOP,
+} from '@/constants/layout';
 
 export default function StoreDetailScreen() {
   const { storeId } = useLocalSearchParams();
@@ -25,7 +32,9 @@ export default function StoreDetailScreen() {
     <SafeAreaView style={styles.container}>
       {/* ヘッダー: 店舗名 */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>{store.name}</Text>
+        <View style={styles.headerInner}>
+          <Text style={styles.headerTitle}>{store.name}</Text>
+        </View>
       </View>
       {/* 住所 */}
       <View style={styles.body}>
@@ -37,10 +46,10 @@ export default function StoreDetailScreen() {
         <Text style={styles.couponTitle}>店舗のクーポン一覧</Text>
         <FlatList
           data={storeCoupons}
-          keyExtractor={item => item.id}
+          keyExtractor={(item) => String(item.id)}
           renderItem={({ item }) => (
             <View style={styles.couponCard}>
-              <Text style={styles.couponName}>{item.name}</Text>
+              <Text style={styles.couponName}>{item.title}</Text>
               <Text style={styles.couponDesc}>{item.description}</Text>
             </View>
           )}
@@ -58,9 +67,18 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#e6f7e6',
-    padding: 20,
+    minHeight: HEADER_MIN_HEIGHT,
+    paddingHorizontal: 0,
+    paddingTop: HEADER_PADDING_TOP,
+    paddingBottom: HEADER_PADDING_BOTTOM,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
+    alignItems: 'center',
+  },
+  headerInner: {
+    width: '100%',
+    maxWidth: HEADER_CONTENT_MAX_WIDTH,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
   },
   headerTitle: {
     fontSize: 28,

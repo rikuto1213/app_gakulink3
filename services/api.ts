@@ -102,9 +102,38 @@ class ApiClient {
       await SecureStore.deleteItemAsync('authToken');
       // userType も同時にクリアして、ログアウト後に種別が残らないようにする
       await SecureStore.deleteItemAsync('userType');
+      await SecureStore.deleteItemAsync('lastLoginAt');
       this.token = null;
     } catch (error) {
       console.error('Failed to clear token:', error);
+    }
+  }
+
+  /**
+   * 最終ログイン日時(ms)を保存
+   */
+  async setLastLoginAt(timestampMs: number): Promise<void> {
+    try {
+      await SecureStore.setItemAsync('lastLoginAt', String(timestampMs));
+    } catch (error) {
+      console.error('Failed to save lastLoginAt:', error);
+    }
+  }
+
+  /**
+   * 最終ログイン日時(ms)を取得
+   */
+  async getLastLoginAt(): Promise<number | null> {
+    try {
+      const raw = await SecureStore.getItemAsync('lastLoginAt');
+      if (!raw) {
+        return null;
+      }
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) ? parsed : null;
+    } catch (error) {
+      console.error('Failed to get lastLoginAt:', error);
+      return null;
     }
   }
 

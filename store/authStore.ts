@@ -152,6 +152,22 @@ export const useAuthStore = create<AuthState>((set) => ({
         return;
       }
 
+      // 14日ごとに再ログイン（最終ログイン日時が無い/期限切れならログアウト扱い）
+      const lastLoginAt = await authService.getStoredLastLoginAt();
+      const TWO_WEEKS_MS = 14 * 24 * 60 * 60 * 1000;
+      const isExpired = !lastLoginAt || Date.now() - lastLoginAt >= TWO_WEEKS_MS;
+      if (isExpired) {
+        await authService.logout();
+        set({
+          user: null,
+          storeUser: null,
+          userType: null,
+          isAuthenticated: false,
+          isLoading: false,
+        });
+        return;
+      }
+
       const storedUserType = await authService.getStoredUserType();
       let currentUser = null;
       let currentStore = null;

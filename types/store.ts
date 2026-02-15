@@ -22,6 +22,7 @@ export interface Store {
  * 距離情報付き店舗
  */
 export interface StoreWithDistance extends Store {
+  favoriteCount: number;
   distance?: number;
   activeCoupons?: number;
   hasStudentDiscount?: boolean;

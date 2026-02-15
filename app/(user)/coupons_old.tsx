@@ -16,6 +16,7 @@ import {
 import { apiClient } from '@/services';
 import { useAuthStore } from '@/store/authStore';
 import {
+  HEADER_CONTENT_MAX_WIDTH,
   HEADER_MIN_HEIGHT,
   HEADER_PADDING_BOTTOM,
   HEADER_PADDING_HORIZONTAL,
@@ -253,8 +254,10 @@ export default function UserCouponsOldScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>🎫 クーポン</Text>
-        <Text style={styles.headerSubtitle}>全{filtered.length}件</Text>
+        <View style={styles.headerInner}>
+          <Text style={styles.headerTitle}>🎫 クーポン</Text>
+          <Text style={styles.headerSubtitle}>全{filtered.length}件</Text>
+        </View>
       </View>
 
       <View style={styles.searchWrap}>
@@ -297,11 +300,17 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: '#ffffff',
     minHeight: HEADER_MIN_HEIGHT,
-    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingHorizontal: 0,
     paddingTop: HEADER_PADDING_TOP,
     paddingBottom: HEADER_PADDING_BOTTOM,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
+    alignItems: 'center',
+  },
+  headerInner: {
+    width: '100%',
+    maxWidth: HEADER_CONTENT_MAX_WIDTH,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
   },
   headerTitle: {
     fontSize: 24,

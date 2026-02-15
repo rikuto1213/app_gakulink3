@@ -1,7 +1,29 @@
 // app/(auth)/_layout.tsx
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
+import { useEffect } from 'react';
+import { useAuthStore } from '@/store/authStore';
 
 export default function AuthLayout() {
+  const router = useRouter();
+  const checkAuth = useAuthStore((state) => state.checkAuth);
+  const { isAuthenticated, userType, isLoading } = useAuthStore();
+
+  useEffect(() => {
+    checkAuth();
+  }, [checkAuth]);
+
+  useEffect(() => {
+    if (isLoading) {
+      return;
+    }
+
+    if (isAuthenticated && userType === 'store') {
+      router.replace('/(store)/coupons');
+    } else if (isAuthenticated && userType === 'user') {
+      router.replace('/(user)/stores');
+    }
+  }, [isAuthenticated, isLoading, router, userType]);
+
   return (
     <Stack
       screenOptions={{

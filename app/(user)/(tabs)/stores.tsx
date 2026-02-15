@@ -27,6 +27,7 @@ import { useAuthStore } from '@/store/authStore';
 import { authService, apiClient } from '@/services';
 import { getCouponAvailability, getCouponAvailabilityWindowForToday } from '@/utils/couponAvailability';
 import {
+  HEADER_CONTENT_MAX_WIDTH,
   HEADER_MIN_HEIGHT,
   HEADER_PADDING_BOTTOM,
   HEADER_PADDING_HORIZONTAL,
@@ -73,7 +74,7 @@ export default function StoresScreen() {
 
   // expandedStoreIdは不要になる
   const [couponsByStoreId, setCouponsByStoreId] = useState<Record<string, StoreCouponListItem[]>>({});
-  const [couponsLoadingStoreId, setCouponsLoadingStoreId] = useState<string | null>(null);
+  const [couponsLoadingByStoreId, setCouponsLoadingByStoreId] = useState<Record<string, boolean>>({});
   const [couponsErrorByStoreId, setCouponsErrorByStoreId] = useState<Record<string, string | null>>({});
 
   const [isAccountOpen, setIsAccountOpen] = useState(false);
@@ -180,7 +181,7 @@ export default function StoresScreen() {
   };
 
   const fetchStoreCoupons = async (storeId: string) => {
-    setCouponsLoadingStoreId(storeId);
+    setCouponsLoadingByStoreId((prev) => ({ ...prev, [storeId]: true }));
     setCouponsErrorByStoreId((prev) => ({ ...prev, [storeId]: null }));
 
     try {
@@ -212,7 +213,7 @@ export default function StoresScreen() {
     } catch (e: any) {
       setCouponsErrorByStoreId((prev) => ({ ...prev, [storeId]: e?.message || 'クーポンの取得に失敗しました' }));
     } finally {
-      setCouponsLoadingStoreId((prev) => (prev === storeId ? null : prev));
+      setCouponsLoadingByStoreId((prev) => ({ ...prev, [storeId]: false }));
     }
   };
 
@@ -343,11 +344,26 @@ export default function StoresScreen() {
     })
     .sort((a, b) => (b.favoriteCount || 0) - (a.favoriteCount || 0));
 
+  // 店舗一覧が更新されたら、未取得の店舗クーポンを自動取得（再読み込み不要）
+  useEffect(() => {
+    if (!filteredStores || filteredStores.length === 0) return;
+
+    for (const store of filteredStores) {
+      const storeId = String(store.id);
+      const alreadyLoaded = Object.prototype.hasOwnProperty.call(couponsByStoreId, storeId);
+      const isLoadingNow = !!couponsLoadingByStoreId[storeId];
+
+      if (alreadyLoaded || isLoadingNow) continue;
+
+      void fetchStoreCoupons(storeId);
+    }
+  }, [filteredStores, couponsByStoreId, couponsLoadingByStoreId, user?.id]);
+
   const renderStoreCard = ({ item }: { item: any }) => {
     const storeId = String(item.id);
     // クーポン取得
     const coupons = couponsByStoreId[storeId] || [];
-    const isCouponsLoading = couponsLoadingStoreId === storeId;
+    const isCouponsLoading = !!couponsLoadingByStoreId[storeId];
     const couponsError = couponsErrorByStoreId[storeId];
 
     return (
@@ -428,12 +444,6 @@ export default function StoresScreen() {
         <View style={styles.inlineCouponsContainer}>
           <View style={styles.inlineCouponsHeaderRow}>
             <Text style={styles.inlineCouponsTitle}>この店舗のクーポン</Text>
-            <TouchableOpacity
-              style={styles.inlineCouponsReload}
-              onPress={() => fetchStoreCoupons(storeId)}
-            >
-              <Text style={styles.inlineCouponsReloadText}>再読み込み</Text>
-            </TouchableOpacity>
           </View>
 
           {isCouponsLoading ? (
@@ -731,21 +741,23 @@ export default function StoresScreen() {
 
       {/* ヘッダー */}
       <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <View style={styles.headerText}>
-            <Text style={styles.headerTitle}>店舗を探す</Text>
-            <Text style={styles.headerSubtitle}>近くのお得な店舗</Text>
-          </View>
+        <View style={styles.headerInner}>
+          <View style={styles.headerRow}>
+            <View style={styles.headerText}>
+              <Text style={styles.headerTitle}>店舗を探す</Text>
+              <Text style={styles.headerSubtitle}>近くのお得な店舗</Text>
+            </View>
 
-          <TouchableOpacity
-            style={styles.accountButton}
-            onPress={openAccount}
-            accessibilityRole="button"
-            accessibilityLabel="アカウント"
-          >
-            <Text style={styles.accountIcon}>👤</Text>
-            {isAuthenticated && <View style={styles.accountBadge} />}
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.accountButton}
+              onPress={openAccount}
+              accessibilityRole="button"
+              accessibilityLabel="アカウント"
+            >
+              <Text style={styles.accountIcon}>👤</Text>
+              {isAuthenticated && <View style={styles.accountBadge} />}
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -836,11 +848,17 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: '#e6f7e6',
     minHeight: HEADER_MIN_HEIGHT,
-    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
+    paddingHorizontal: 0,
     paddingTop: HEADER_PADDING_TOP,
     paddingBottom: HEADER_PADDING_BOTTOM,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
+    alignItems: 'center',
+  },
+  headerInner: {
+    width: '100%',
+    maxWidth: HEADER_CONTENT_MAX_WIDTH,
+    paddingHorizontal: HEADER_PADDING_HORIZONTAL,
   },
   headerRow: {
     flexDirection: 'row',
