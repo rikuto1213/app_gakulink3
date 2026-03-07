@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Vibration } from 'react-native';
 import { Audio } from 'expo-av';
 import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View,
   Text,
@@ -40,6 +41,7 @@ const ACCENT_SOFT_BG = '#dcfce7';
 const ACCENT_DARK_TEXT = '#166534';
 
 const CATEGORIES = ['すべて', 'カフェ', 'ラーメン', 'イタリアン', 'ファストフード', '和食'];
+const COUPONS_CACHE_TTL_MS = 1000 * 60 * 10;
 
 type StoreCouponListItem = {
   id: number;
@@ -61,6 +63,15 @@ type StoreCouponListItem = {
 type CouponsApiResponse = {
   success?: boolean;
   coupons?: StoreCouponListItem[];
+};
+
+type StoreCouponsCachePayload = {
+  coupons: StoreCouponListItem[];
+  savedAt: number;
+};
+
+const getStoreCouponsCacheKey = (storeId: string, userId?: string) => {
+  return `gakulink:storeCoupons:v1:${userId || 'guest'}:${storeId}`;
 };
 
 export default function StoresScreen() {
@@ -105,6 +116,9 @@ export default function StoresScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
+    setCouponsByStoreId({});
+    setCouponsLoadingByStoreId({});
+    setCouponsErrorByStoreId({});
     await loadStores();
     await loadFavorites();
     setRefreshing(false);
@@ -189,6 +203,28 @@ export default function StoresScreen() {
     setCouponsLoadingByStoreId((prev) => ({ ...prev, [storeId]: true }));
     setCouponsErrorByStoreId((prev) => ({ ...prev, [storeId]: null }));
 
+    const cacheKey = getStoreCouponsCacheKey(storeId, user?.id);
+
+    try {
+      const cachedRaw = await AsyncStorage.getItem(cacheKey);
+      if (cachedRaw) {
+        const cached: StoreCouponsCachePayload = JSON.parse(cachedRaw);
+        const cachedCoupons = Array.isArray(cached?.coupons) ? cached.coupons : [];
+
+        if (cachedCoupons.length > 0) {
+          setCouponsByStoreId((prev) => ({ ...prev, [storeId]: cachedCoupons }));
+        }
+
+        const isFresh = typeof cached?.savedAt === 'number' && Date.now() - cached.savedAt < COUPONS_CACHE_TTL_MS;
+        if (isFresh) {
+          setCouponsLoadingByStoreId((prev) => ({ ...prev, [storeId]: false }));
+          return;
+        }
+      }
+    } catch {
+      // ignore cache read errors
+    }
+
     try {
       const qs = new URLSearchParams();
       qs.append('storeId', storeId);
@@ -215,6 +251,12 @@ export default function StoresScreen() {
           : [];
 
       setCouponsByStoreId((prev) => ({ ...prev, [storeId]: list }));
+
+      const cachePayload: StoreCouponsCachePayload = {
+        coupons: list,
+        savedAt: Date.now(),
+      };
+      await AsyncStorage.setItem(cacheKey, JSON.stringify(cachePayload));
     } catch (e: any) {
       setCouponsErrorByStoreId((prev) => ({ ...prev, [storeId]: e?.message || 'クーポンの取得に失敗しました' }));
     } finally {
@@ -349,30 +391,18 @@ export default function StoresScreen() {
     })
     .sort((a, b) => (b.favoriteCount || 0) - (a.favoriteCount || 0));
 
-  // 店舗一覧が更新されたら、未取得の店舗クーポンを自動取得（再読み込み不要）
-  useEffect(() => {
-    if (!filteredStores || filteredStores.length === 0) return;
-
-    for (const store of filteredStores) {
-      const storeId = String(store.id);
-      const alreadyLoaded = Object.prototype.hasOwnProperty.call(couponsByStoreId, storeId);
-      const isLoadingNow = !!couponsLoadingByStoreId[storeId];
-
-      if (alreadyLoaded || isLoadingNow) continue;
-
-      void fetchStoreCoupons(storeId);
-    }
-  }, [filteredStores, couponsByStoreId, couponsLoadingByStoreId, user?.id]);
-
   const renderStoreCard = ({ item }: { item: any }) => {
-    const storeId = String(item.id);
-    // クーポン取得
-    const coupons = couponsByStoreId[storeId] || [];
-    const isCouponsLoading = !!couponsLoadingByStoreId[storeId];
-    const couponsError = couponsErrorByStoreId[storeId];
-
     return (
-      <View style={styles.storeCard}>
+      <TouchableOpacity
+        style={styles.storeCard}
+        activeOpacity={0.9}
+        onPress={() =>
+          router.push({
+            pathname: '/(user)/store/[storeId]',
+            params: { storeId: String(item.id) },
+          })
+        }
+      >
         {/* 店舗画像・アイコン */}
         <View style={styles.storeImageContainer}>
           {item.imageUrl || item.image ? (
@@ -444,80 +474,7 @@ export default function StoresScreen() {
             </View>
           )}
         </View>
-
-        {/* 店舗クーポン一覧（常に表示） */}
-        <View style={styles.inlineCouponsContainer}>
-          <View style={styles.inlineCouponsHeaderRow}>
-            <Text style={styles.inlineCouponsTitle}>この店舗のクーポン</Text>
-          </View>
-
-          {isCouponsLoading ? (
-            <View style={styles.inlineCouponsLoadingRow}>
-              <ActivityIndicator size="small" color={ACCENT_COLOR} />
-              <Text style={styles.inlineCouponsLoadingText}>読み込み中...</Text>
-            </View>
-          ) : couponsError ? (
-            <Text style={styles.inlineCouponsErrorText}>{couponsError}</Text>
-          ) : coupons.length === 0 ? (
-            <Text style={styles.inlineCouponsEmptyText}>有効なクーポンがありません</Text>
-          ) : (
-            coupons.map((c) => {
-              const availability = getCouponAvailability({
-                couponWeeklyRules: (c.weeklyRules as any) ?? [],
-                storeWeeklyRules: (c.store?.couponWeeklyRules as any) ?? [],
-                storeSpecialDates: (c.store?.couponSpecialDates as any) ?? [],
-                storeDefaultStartTime: c.store?.couponStartTime ?? null,
-                storeDefaultEndTime: c.store?.couponEndTime ?? null,
-              });
-
-              const windowInfo = getCouponAvailabilityWindowForToday({
-                couponWeeklyRules: (c.weeklyRules as any) ?? [],
-                storeWeeklyRules: (c.store?.couponWeeklyRules as any) ?? [],
-                storeSpecialDates: (c.store?.couponSpecialDates as any) ?? [],
-                storeDefaultStartTime: c.store?.couponStartTime ?? null,
-                storeDefaultEndTime: c.store?.couponEndTime ?? null,
-              });
-
-              const usedCount = Array.isArray(c.usedByUsers) && c.usedByUsers.length > 0 ? c.usedByUsers[0].usedCount : 0;
-              const maxUsesPerUser = typeof c.maxUsesPerUser === 'number' ? c.maxUsesPerUser : null;
-              const isUnlimited = maxUsesPerUser === -1;
-              const remainingUses = maxUsesPerUser === null || isUnlimited ? null : Math.max(0, maxUsesPerUser - usedCount);
-              const canUse = !!user?.id && availability.isAvailable && (remainingUses === null || remainingUses > 0);
-
-              return (
-                <Pressable
-                  key={String(c.id)}
-                  style={[styles.inlineCouponItem, !canUse && styles.inlineCouponItemDisabled]}
-                  onPress={() => handleUseInlineCoupon(storeId, c)}
-                >
-                  <Text style={styles.inlineCouponTitleText} numberOfLines={1} ellipsizeMode="tail">
-                    🎫 {c.title}
-                  </Text>
-                  {!!c.description && (
-                    <Text style={styles.inlineCouponDescText} numberOfLines={2} ellipsizeMode="tail">
-                      {c.description}
-                    </Text>
-                  )}
-                  <Text style={styles.inlineCouponMetaText}>
-                    期限: {c.validUntil ? new Date(c.validUntil).toLocaleDateString('ja-JP') : '無期限'}
-                  </Text>
-                  <Text style={styles.inlineCouponMetaText}>利用可能時間: {windowInfo.windowText}</Text>
-                  <Text style={styles.inlineCouponMetaText}>
-                    {isUnlimited
-                      ? '利用回数: 制限なし'
-                      : maxUsesPerUser === null
-                        ? ''
-                        : `残り利用回数: ${remainingUses ?? 0}回`}
-                  </Text>
-                  {!availability.isAvailable && (
-                    <Text style={styles.inlineCouponsErrorText}>{availability.message || '利用可能時間外'}</Text>
-                  )}
-                </Pressable>
-              );
-            })
-          )}
-        </View>
-      </View>
+      </TouchableOpacity>
     );
   };
 
@@ -757,10 +714,9 @@ export default function StoresScreen() {
               style={styles.accountButton}
               onPress={openAccount}
               accessibilityRole="button"
-              accessibilityLabel="アカウント"
+              accessibilityLabel="メニュー"
             >
-              <Text style={styles.accountIcon}>👤</Text>
-              {isAuthenticated && <View style={styles.accountBadge} />}
+              <Text style={styles.accountIcon}>☰</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -823,6 +779,8 @@ export default function StoresScreen() {
         <FlatList
           data={filteredStores}
           renderItem={renderStoreCard}
+          numColumns={2}
+          columnWrapperStyle={styles.storeRow}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           refreshControl={
@@ -1167,16 +1125,19 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 12,
   },
+  storeRow: {
+    justifyContent: 'space-between',
+  },
   storeCard: {
     backgroundColor: '#ffffff',
     borderRadius: 16,
+    width: '48%',
     marginBottom: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 3,
-    flexDirection: 'column',
     overflow: 'hidden',
   },
   storeImageContainer: {

@@ -133,6 +133,33 @@ export const authService = {
     }
   },
 
+  async requestStorePasswordReset(email: string): Promise<{ resetToken?: string; expiresAt?: string }> {
+    const response = await apiClient.post<{ message?: string; resetToken?: string; expiresAt?: string }>(
+      '/api/auth/store/password-reset/request',
+      { email }
+    );
+
+    if (!response.success) {
+      throw new Error(response.error || 'パスワードリセットの受付に失敗しました');
+    }
+
+    return {
+      resetToken: response.data?.resetToken,
+      expiresAt: response.data?.expiresAt,
+    };
+  },
+
+  async resetStorePassword(token: string, newPassword: string): Promise<void> {
+    const response = await apiClient.post('/api/auth/store/password-reset/confirm', {
+      token,
+      newPassword,
+    });
+
+    if (!response.success) {
+      throw new Error(response.error || 'パスワードのリセットに失敗しました');
+    }
+  },
+
   /**
    * 現在のユーザー情報取得
    */

@@ -57,6 +57,12 @@ export default function AuthLayout() {
         }}
       />
       <Stack.Screen
+        name="store-forgot-password"
+        options={{
+          title: 'パスワード再設定',
+        }}
+      />
+      <Stack.Screen
         name="store-register"
         options={{
           title: '店舗登録',

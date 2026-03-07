@@ -28,6 +28,28 @@ export default function StoreGuestScreen() {
           <Text style={styles.cardItem}>• 利用状況の詳細閲覧</Text>
         </View>
 
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>サンプル画面（見本）</Text>
+          <TouchableOpacity
+            style={styles.sampleButton}
+            onPress={() => router.push('/(store)/admin-sample' as never)}
+          >
+            <Text style={styles.sampleButtonText}>📊 管理画面のサンプル</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.sampleButton}
+            onPress={() => router.push('/(store)/coupon-create-sample' as never)}
+          >
+            <Text style={styles.sampleButtonText}>➕ クーポン作成画面の見本</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.sampleButton}
+            onPress={() => router.push('/(store)/coupon-manage-sample' as never)}
+          >
+            <Text style={styles.sampleButtonText}>📋 クーポン管理画面のサンプル</Text>
+          </TouchableOpacity>
+        </View>
+
         <TouchableOpacity
           style={styles.loginButton}
           onPress={() => router.replace('/(auth)/store-login')}
@@ -86,6 +108,20 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#475569',
     marginBottom: 6,
+  },
+  sampleButton: {
+    backgroundColor: '#ecfdf5',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  sampleButtonText: {
+    color: '#166534',
+    fontSize: 14,
+    fontWeight: '700',
   },
   loginButton: {
     backgroundColor: '#10b981',

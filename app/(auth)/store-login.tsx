@@ -95,7 +95,10 @@ export default function StoreLoginScreen() {
                 />
               </View>
 
-              <TouchableOpacity style={styles.forgotPassword}>
+              <TouchableOpacity
+                style={styles.forgotPassword}
+                onPress={() => router.push('/(auth)/store-forgot-password' as never)}
+              >
                 <Text style={styles.forgotPasswordText}>
                   パスワードをお忘れですか?
                 </Text>

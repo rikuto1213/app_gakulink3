@@ -9,7 +9,6 @@ import {
   SafeAreaView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -30,7 +29,6 @@ type StudentDiscountsResponse = {
 
 export default function StudentScreen() {
   const [selectedCategory, setSelectedCategory] = useState<string>('すべて');
-  const [chainQuery, setChainQuery] = useState<string>('');
   const [discounts, setDiscounts] = useState<StudentDiscount[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -48,9 +46,6 @@ export default function StudentScreen() {
       const qs = new URLSearchParams();
       if (selectedCategory !== 'すべて') {
         qs.append('category', selectedCategory);
-      }
-      if (chainQuery.trim().length > 0) {
-        qs.append('chain', chainQuery.trim());
       }
 
       const url = qs.toString().length > 0 ? `/api/student-discounts?${qs.toString()}` : '/api/student-discounts';
@@ -97,7 +92,7 @@ export default function StudentScreen() {
     }, 300);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCategory, chainQuery]);
+  }, [selectedCategory]);
 
   const openUrl = async (url: string) => {
     try {
@@ -179,29 +174,6 @@ export default function StudentScreen() {
         </View>
       </View>
 
-      {/* 検索 */}
-      <View style={styles.searchContainer}>
-        <Text style={styles.searchLabel}>チェーン検索</Text>
-        <View style={styles.searchBar}>
-          <Text style={styles.searchIcon}>🔎</Text>
-          <TextInput
-            value={chainQuery}
-            onChangeText={setChainQuery}
-            placeholder="例: マクドナルド"
-            placeholderTextColor="#94a3b8"
-            style={styles.searchInput}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-          {chainQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setChainQuery('')} style={styles.clearButton}>
-              <Text style={styles.clearIcon}>✕</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
-
       {/* カテゴリ */}
       <View style={styles.filterContainer}>
         <FlatList
@@ -226,14 +198,6 @@ export default function StudentScreen() {
         />
       </View>
 
-      {/* 注意事項バナー */}
-      <View style={styles.noticeBanner}>
-        <Text style={styles.noticeIcon}>ℹ️</Text>
-        <Text style={styles.noticeText}>
-          学割の利用条件は各チェーンの案内をご確認ください
-        </Text>
-      </View>
-
       {/* ローディング */}
       {isLoading ? (
         <View style={styles.loadingContainer}>
@@ -245,6 +209,8 @@ export default function StudentScreen() {
         <FlatList
           data={discounts}
           renderItem={renderDiscountCard}
+          numColumns={2}
+          columnWrapperStyle={styles.cardRow}
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.listContent}
           refreshControl={
@@ -345,64 +311,6 @@ const styles = StyleSheet.create({
   filterChipTextActive: {
     color: '#ffffff',
   },
-  searchContainer: {
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 12,
-  },
-  searchLabel: {
-    fontSize: 12,
-    color: '#64748b',
-    marginBottom: 8,
-    fontWeight: '600',
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f8fafc',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  searchIcon: {
-    fontSize: 16,
-    marginRight: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: '#0f172a',
-  },
-  clearButton: {
-    paddingLeft: 8,
-    paddingVertical: 4,
-  },
-  clearIcon: {
-    fontSize: 14,
-    color: '#64748b',
-  },
-  noticeBanner: {
-    flexDirection: 'row',
-    backgroundColor: '#dbeafe',
-    padding: 12,
-    marginHorizontal: 16,
-    marginTop: 16,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  noticeIcon: {
-    fontSize: 20,
-    marginRight: 8,
-  },
-  noticeText: {
-    flex: 1,
-    fontSize: 13,
-    color: '#1e40af',
-    fontWeight: '500',
-  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -443,9 +351,13 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 16,
   },
+  cardRow: {
+    justifyContent: 'space-between',
+  },
   card: {
     backgroundColor: '#ffffff',
     borderRadius: 16,
+    width: '48%',
     marginBottom: 16,
     overflow: 'hidden',
     shadowColor: '#000',

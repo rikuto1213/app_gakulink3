@@ -34,6 +34,9 @@ const INITIAL_REGION = {
 export default function MapScreen() {
   const { stores, fetchStores, isLoading } = useStoreStore();
   const [selectedStore, setSelectedStore] = useState<any | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>('すべて');
+  const [showCategoryFilter, setShowCategoryFilter] = useState(false);
+  const [currentLocation, setCurrentLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const mapRef = useRef<MapView>(null);
   const insets = useSafeAreaInsets();
 
@@ -54,10 +57,40 @@ export default function MapScreen() {
     }
   }, [selectedStore]);
 
-  const filteredStores = stores.filter(store => {
+  const storesWithCoords = stores.filter(store => {
     if (!store.lat || !store.lng) return false;
     return true;
   });
+
+  const categories = ['すべて', ...Array.from(new Set(storesWithCoords.map((store) => store.category)))];
+
+  const filteredStores = storesWithCoords.filter((store) => {
+    if (selectedCategory === 'すべて') return true;
+    return store.category === selectedCategory;
+  });
+
+  useEffect(() => {
+    if (!selectedStore) return;
+    const exists = filteredStores.some((store) => store.id === selectedStore.id);
+    if (!exists) {
+      setSelectedStore(null);
+    }
+  }, [filteredStores, selectedStore]);
+
+  const moveToCurrentLocation = () => {
+    const target = currentLocation;
+    if (!target || !mapRef.current) return;
+
+    mapRef.current.animateToRegion(
+      {
+        latitude: target.latitude,
+        longitude: target.longitude,
+        latitudeDelta: 0.01,
+        longitudeDelta: 0.01,
+      },
+      350
+    );
+  };
 
   // カテゴリごとにピン画像を返す
   const getPinImage = (category: string) => {
@@ -95,7 +128,12 @@ export default function MapScreen() {
         style={styles.map}
         initialRegion={INITIAL_REGION}
         showsUserLocation
-        showsMyLocationButton
+        showsMyLocationButton={false}
+        onUserLocationChange={(event) => {
+          const coord = event.nativeEvent.coordinate;
+          if (!coord) return;
+          setCurrentLocation({ latitude: coord.latitude, longitude: coord.longitude });
+        }}
       >
         {filteredStores.map((store) => (
           <Marker
@@ -124,22 +162,54 @@ export default function MapScreen() {
       <SafeAreaView style={styles.header}>
         <View style={styles.headerInner}>
           <View style={styles.headerContent}>
-            <Text style={styles.headerTitle}>📍 地図</Text>
-            <Text style={styles.headerSubtitle}>
-              {filteredStores.length}件の店舗
-            </Text>
+            <View>
+              <Text style={styles.headerTitle}>📍 地図</Text>
+              <Text style={styles.headerSubtitle}>近くのお店を検索</Text>
+            </View>
+            <Text style={styles.storeCountText}>{filteredStores.length}件</Text>
           </View>
         </View>
       </SafeAreaView>
 
-      {/* カテゴリバッジ */}
-      <View style={[styles.categoryBadgeContainer, { marginTop: overlayHeaderHeight + 8 }]}> 
-        {Array.from(new Set(filteredStores.map(store => store.category))).map((category, idx) => (
-          <View key={category} style={styles.categoryBadge}>
-            <Text style={styles.categoryBadgeText}>{category}</Text>
-          </View>
-        ))}
-      </View>
+      {showCategoryFilter && (
+        <View style={[styles.filterPanel, { bottom: 90 + insets.bottom }]}> 
+          {categories.map((category) => (
+            <TouchableOpacity
+              key={category}
+              style={[styles.filterChip, selectedCategory === category && styles.filterChipActive]}
+              onPress={() => {
+                setSelectedCategory(category);
+                setShowCategoryFilter(false);
+              }}
+            >
+              <Text style={[styles.filterChipText, selectedCategory === category && styles.filterChipTextActive]}>
+                {category}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
+      <TouchableOpacity
+        style={[styles.floatingButton, styles.filterFab, { bottom: 20 + insets.bottom }]}
+        onPress={() => setShowCategoryFilter((prev) => !prev)}
+        activeOpacity={0.85}
+      >
+        <Text style={styles.fabIcon}>☰</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[
+          styles.floatingButton,
+          styles.currentLocationFab,
+          { bottom: 20 + insets.bottom },
+          !currentLocation && styles.floatingButtonDisabled,
+        ]}
+        onPress={moveToCurrentLocation}
+        activeOpacity={0.85}
+      >
+        <Text style={styles.fabIcon}>◎</Text>
+      </TouchableOpacity>
 
       {/* 店舗画像＆クーポン情報（左上表示） */}
       {selectedStore && (
@@ -170,30 +240,39 @@ export default function MapScreen() {
 }
 
 const styles = StyleSheet.create({
-    categoryBadgeContainer: {
+    filterPanel: {
+      position: 'absolute',
+      left: 20,
+      maxWidth: width - 40,
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 8,
-      paddingHorizontal: 20,
-      marginBottom: 8,
-    },
-    categoryBadge: {
-      backgroundColor: '#bbf7d0',
-      paddingHorizontal: 14,
-      paddingVertical: 6,
-      borderRadius: 16,
-      marginRight: 8,
-      marginBottom: 8,
+      backgroundColor: 'rgba(255,255,255,0.96)',
+      borderRadius: 14,
+      padding: 10,
+      zIndex: 30,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 4,
-      elevation: 2,
+      shadowOpacity: 0.12,
+      shadowRadius: 5,
+      elevation: 4,
     },
-    categoryBadgeText: {
-      fontSize: 13,
-      fontWeight: 'bold',
-      color: '#166534',
+    filterChip: {
+      backgroundColor: '#f1f5f9',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 14,
+    },
+    filterChipActive: {
+      backgroundColor: '#16a34a',
+    },
+    filterChipText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: '#334155',
+    },
+    filterChipTextActive: {
+      color: '#ffffff',
     },
     selectedStorePanel: {
       position: 'absolute',
@@ -264,6 +343,36 @@ const styles = StyleSheet.create({
   headerContent: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerTitle: { fontSize: 24, fontWeight: 'bold', color: '#1a202c' },
   headerSubtitle: { fontSize: 14, color: '#64748b', fontWeight: '600' },
+  storeCountText: { fontSize: 14, color: '#166534', fontWeight: '700' },
+  floatingButton: {
+    position: 'absolute',
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#ffffff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.16,
+    shadowRadius: 5,
+    elevation: 5,
+    zIndex: 40,
+  },
+  floatingButtonDisabled: {
+    opacity: 0.5,
+  },
+  filterFab: {
+    left: 20,
+  },
+  currentLocationFab: {
+    right: 20,
+  },
+  fabIcon: {
+    fontSize: 22,
+    color: '#166534',
+    fontWeight: '900',
+  },
   filterButton: { position: 'absolute', right: 20 },
   studentFilterButton: { backgroundColor: '#ffffff', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 4, elevation: 3, borderWidth: 2, borderColor: '#e2e8f0' },
   studentFilterButtonActive: { backgroundColor: '#667eea', borderColor: '#667eea' },

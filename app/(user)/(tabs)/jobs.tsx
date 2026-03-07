@@ -460,7 +460,7 @@ export default function JobsScreen() {
       {activeTab === 'jobs' ? (
         isLoading ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#667eea" />
+            <ActivityIndicator size="large" color="#16a34a" />
             <Text style={styles.loadingText}>読み込み中...</Text>
           </View>
         ) : error ? (
@@ -494,7 +494,7 @@ export default function JobsScreen() {
         )
       ) : adsLoading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#667eea" />
+          <ActivityIndicator size="large" color="#16a34a" />
           <Text style={styles.loadingText}>読み込み中...</Text>
         </View>
       ) : adsError ? (
@@ -568,7 +568,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f1f5f9',
   },
   topTabActive: {
-    backgroundColor: '#667eea',
+    backgroundColor: '#16a34a',
   },
   topTabText: {
     fontSize: 14,
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
   typeContainer: { backgroundColor: '#ffffff', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
   typeList: { paddingHorizontal: 16, gap: 8 },
   typeChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, backgroundColor: '#f1f5f9', marginRight: 8 },
-  typeChipActive: { backgroundColor: '#667eea' },
+  typeChipActive: { backgroundColor: '#16a34a' },
   typeChipText: { fontSize: 14, fontWeight: '600', color: '#475569' },
   typeChipTextActive: { color: '#ffffff' },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
@@ -631,7 +631,7 @@ const styles = StyleSheet.create({
   jobHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
   jobHeaderLeft: { flex: 1 },
   storeName: { fontSize: 16, fontWeight: 'bold', color: '#1a202c', marginBottom: 2 },
-  storeCategory: { fontSize: 13, color: '#667eea', fontWeight: '600' },
+  storeCategory: { fontSize: 13, color: '#16a34a', fontWeight: '600' },
   favoriteButton: { padding: 4 },
   favoriteIcon: { fontSize: 24 },
   jobInfo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },

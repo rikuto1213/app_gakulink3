@@ -1,6 +1,6 @@
 // app/(store)/_layout.tsx
 import React from 'react';
-import { Tabs, Redirect } from 'expo-router';
+import { Tabs, Redirect, Stack } from 'expo-router';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAuthStore } from '@/store/authStore';
 
@@ -22,32 +22,36 @@ export default function StoreLayout() {
 
   if (!isLoading && userType === 'guest') {
     return (
-      <Tabs
+      <Stack
         screenOptions={{
           headerShown: false,
-          tabBarStyle: {
-            backgroundColor: '#ffffff',
-            borderTopWidth: 1,
-            borderTopColor: '#e2e8f0',
-            height: 85,
-            paddingBottom: 25,
-            paddingTop: 10,
-          },
-          tabBarActiveTintColor: '#10b981',
-          tabBarInactiveTintColor: '#94a3b8',
         }}
       >
-        <Tabs.Screen
+        <Stack.Screen
           name="guest"
           options={{
             title: 'ゲスト閲覧',
-            tabBarIcon: ({ focused }) => (
-              <TabIcon icon="👀" label="閲覧" focused={focused} />
-            ),
-            tabBarLabel: () => null,
           }}
         />
-      </Tabs>
+        <Stack.Screen
+          name="admin-sample"
+          options={{
+            title: '管理画面サンプル',
+          }}
+        />
+        <Stack.Screen
+          name="coupon-create-sample"
+          options={{
+            title: 'クーポン作成サンプル',
+          }}
+        />
+        <Stack.Screen
+          name="coupon-manage-sample"
+          options={{
+            title: 'クーポン管理サンプル',
+          }}
+        />
+      </Stack>
     );
   }
 
@@ -144,6 +148,34 @@ export default function StoreLayout() {
         name="coupons_old"
         options={{
           title: 'クーポン旧',
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="guest"
+        options={{
+          title: 'ゲスト閲覧',
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="admin-sample"
+        options={{
+          title: '管理画面サンプル',
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="coupon-create-sample"
+        options={{
+          title: 'クーポン作成サンプル',
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="coupon-manage-sample"
+        options={{
+          title: 'クーポン管理サンプル',
           href: null,
         }}
       />

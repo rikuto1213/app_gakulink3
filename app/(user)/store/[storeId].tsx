@@ -1,9 +1,10 @@
 // app/(user)/store/[storeId].tsx
 import React from 'react';
-import { View, Text, StyleSheet, SafeAreaView, FlatList } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, FlatList, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useStoreStore } from '@/store/storeStore';
-import { useCouponStore } from '@/store/couponStore';
+import { useAuthStore } from '@/store/authStore';
+import apiClient from '@/services/api';
 import {
   HEADER_CONTENT_MAX_WIDTH,
   HEADER_MIN_HEIGHT,
@@ -15,10 +16,93 @@ import {
 export default function StoreDetailScreen() {
   const { storeId } = useLocalSearchParams();
   const { stores } = useStoreStore();
-  const { coupons } = useCouponStore();
+  const { user } = useAuthStore();
+  const [coupons, setCoupons] = React.useState<any[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [usingCouponId, setUsingCouponId] = React.useState<number | null>(null);
 
-  const store = stores.find(s => s.id === storeId);
-  const storeCoupons = coupons.filter(coupon => coupon.storeId === storeId);
+  const normalizedStoreId = Array.isArray(storeId) ? storeId[0] : storeId;
+
+  const store = stores.find((s) => String(s.id) === String(normalizedStoreId));
+
+  const fetchCoupons = React.useCallback(async () => {
+    if (!normalizedStoreId) {
+      setIsLoading(false);
+      setError('店舗IDが不正です');
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const qs = new URLSearchParams();
+      qs.append('storeId', String(normalizedStoreId));
+      qs.append('isValid', 'true');
+      qs.append('includeStore', 'true');
+
+      const response = await apiClient.get<any>(`/api/coupons?${qs.toString()}`);
+
+      if (!response.success) {
+        setError(response.error || 'クーポンの取得に失敗しました');
+        setCoupons([]);
+        return;
+      }
+
+      const data = response.data as any;
+      const list = Array.isArray(data) ? data : Array.isArray(data?.coupons) ? data.coupons : [];
+      setCoupons(list);
+    } catch (e: any) {
+      setError(e?.message || 'クーポンの取得に失敗しました');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [normalizedStoreId]);
+
+  React.useEffect(() => {
+    void fetchCoupons();
+  }, [fetchCoupons]);
+
+  const handleUseCoupon = (coupon: any) => {
+    if (!user?.id) {
+      Alert.alert('ログインが必要です', 'クーポンを使用するにはログインしてください');
+      return;
+    }
+
+    Alert.alert('確認', '本当に使用しますか？', [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: '使用する',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            try {
+              setUsingCouponId(coupon.id);
+              const res = await apiClient.post<any>(`/api/coupons/${coupon.id}/use`, {
+                userId: user.id,
+              });
+
+              if (!res.success) {
+                Alert.alert('エラー', res.error || 'クーポンの使用に失敗しました');
+                return;
+              }
+
+              if (res.data?.success) {
+                Alert.alert('成功', res.data?.message || 'クーポンを使用しました');
+                await fetchCoupons();
+                return;
+              }
+
+              Alert.alert('エラー', res.data?.error || 'クーポンの使用に失敗しました');
+            } finally {
+              setUsingCouponId(null);
+            }
+          })();
+        },
+      },
+    ]);
+  };
 
   if (!store) {
     return (
@@ -44,17 +128,35 @@ export default function StoreDetailScreen() {
       {/* クーポン一覧 */}
       <View style={styles.couponSection}>
         <Text style={styles.couponTitle}>店舗のクーポン一覧</Text>
+        {isLoading ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size="small" color="#16a34a" />
+            <Text style={styles.loadingText}>クーポンを読み込み中...</Text>
+          </View>
+        ) : error ? (
+          <Text style={styles.errorText}>{error}</Text>
+        ) : (
         <FlatList
-          data={storeCoupons}
+          data={coupons}
           keyExtractor={(item) => String(item.id)}
           renderItem={({ item }) => (
             <View style={styles.couponCard}>
               <Text style={styles.couponName}>{item.title}</Text>
               <Text style={styles.couponDesc}>{item.description}</Text>
+              <TouchableOpacity
+                style={[styles.useButton, usingCouponId === item.id && styles.useButtonDisabled]}
+                disabled={usingCouponId === item.id}
+                onPress={() => handleUseCoupon(item)}
+              >
+                <Text style={styles.useButtonText}>
+                  {usingCouponId === item.id ? '使用中...' : 'このクーポンを使用する'}
+                </Text>
+              </TouchableOpacity>
             </View>
           )}
           ListEmptyComponent={<Text style={styles.emptyCoupon}>クーポンはありません</Text>}
         />
+        )}
       </View>
     </SafeAreaView>
   );
@@ -102,6 +204,7 @@ const styles = StyleSheet.create({
   },
   couponSection: {
     padding: 20,
+    flex: 1,
   },
   couponTitle: {
     fontSize: 18,
@@ -130,11 +233,43 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#64748b',
   },
+  useButton: {
+    marginTop: 10,
+    backgroundColor: '#16a34a',
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  useButtonDisabled: {
+    opacity: 0.7,
+  },
+  useButtonText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '700',
+  },
   emptyCoupon: {
     fontSize: 14,
     color: '#64748b',
     textAlign: 'center',
     marginTop: 20,
+  },
+  loadingWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 12,
+  },
+  loadingText: {
+    fontSize: 13,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  errorText: {
+    fontSize: 13,
+    color: '#b91c1c',
+    fontWeight: '700',
+    marginTop: 8,
   },
   notFound: {
     fontSize: 18,
