@@ -14,6 +14,8 @@ import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { Image } from 'react-native';
 import { useStoreStore } from '@/store/storeStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MapMarker } from '@/components/MapMarker';
+import type { Store } from '@/types';
 import {
   HEADER_CONTENT_MAX_WIDTH,
   HEADER_MIN_HEIGHT,
@@ -33,7 +35,7 @@ const INITIAL_REGION = {
 
 export default function MapScreen() {
   const { stores, fetchStores, isLoading } = useStoreStore();
-  const [selectedStore, setSelectedStore] = useState<any | null>(null);
+  const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('すべて');
   const [showCategoryFilter, setShowCategoryFilter] = useState(false);
   const [currentLocation, setCurrentLocation] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -92,24 +94,6 @@ export default function MapScreen() {
     );
   };
 
-  // カテゴリごとにピン画像を返す
-  const getPinImage = (category: string) => {
-    switch (category) {
-      case 'カフェ':
-        return require('@/assets/pins/cafe.png');
-      case '寿司':
-        return require('@/assets/pins/sushi.png');
-      case '飲み屋':
-        return require('@/assets/pins/nomiya.png');
-      case 'ラーメン':
-        return require('@/assets/pins/ra-men.png');
-      case '定食':
-        return require('@/assets/pins/teishoku.png');
-      default:
-        return require('@/assets/pins/cafe.png'); // デフォルト
-    }
-  };
-
   if (isLoading && stores.length === 0) {
     return (
       <View style={styles.loadingContainer}>
@@ -146,14 +130,7 @@ export default function MapScreen() {
               setSelectedStore(store);
             }}
           >
-            <View style={styles.markerContainer}>
-              <Image
-                source={getPinImage(store.category)}
-                style={selectedStore && selectedStore.id === store.id ? { width: 54, height: 54 } : { width: 40, height: 40 }}
-                resizeMode="contain"
-              />
-              {/* クーポン件数バッジは非表示 */}
-            </View>
+            <MapMarker store={store} selected={selectedStore?.id === store.id} />
           </Marker>
         ))}
       </MapView>

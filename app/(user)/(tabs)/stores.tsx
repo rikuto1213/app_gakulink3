@@ -813,7 +813,7 @@ const styles = StyleSheet.create({
     minHeight: HEADER_MIN_HEIGHT,
     paddingHorizontal: 0,
     paddingTop: HEADER_PADDING_TOP,
-    paddingBottom: HEADER_PADDING_BOTTOM,
+    paddingBottom: 6,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
     alignItems: 'center',

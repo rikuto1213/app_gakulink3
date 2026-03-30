@@ -124,7 +124,11 @@ export default function FavoritesScreen() {
     }
   }, [favorites, user?.id]);
 
-  const renderStoreCard = ({ item }: { item: StoreWithDistance }) => (
+  const renderStoreCard = ({ item }: { item: StoreWithDistance }) => {
+    const ratingValue = typeof item.rating === 'number' ? item.rating : Number(item.rating);
+    const hasValidRating = Number.isFinite(ratingValue);
+
+    return (
     <TouchableOpacity
       style={styles.storeCard}
       onPress={() => handleStorePress(item.id)}
@@ -171,10 +175,10 @@ export default function FavoritesScreen() {
           <Text style={styles.storeCategory}>{item.category}</Text>
 
           <View style={styles.storeDetails}>
-            {item.rating && (
+            {hasValidRating && (
               <View style={styles.ratingContainer}>
                 <Text style={styles.ratingStar}>⭐</Text>
-                <Text style={styles.ratingText}>{item.rating.toFixed(1)}</Text>
+                <Text style={styles.ratingText}>{ratingValue.toFixed(1)}</Text>
               </View>
             )}
             {/* 距離表示は不要なので削除 */}
@@ -206,7 +210,8 @@ export default function FavoritesScreen() {
         </View>
       )}
     </TouchableOpacity>
-  );
+    );
+  };
 
   if (isLoading && favorites.length === 0) {
     return (

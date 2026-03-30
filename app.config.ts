@@ -1,5 +1,13 @@
 import type { ExpoConfig, ConfigContext } from 'expo/config';
-import appJson from './app.json';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+type AppJson = {
+  expo: ExpoConfig;
+};
+
+const appJsonPath = resolve(process.cwd(), 'app.json');
+const appJson = JSON.parse(readFileSync(appJsonPath, 'utf-8')) as AppJson;
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const baseConfig = appJson.expo;

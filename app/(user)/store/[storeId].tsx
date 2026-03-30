@@ -26,6 +26,7 @@ import {
   HEADER_PADDING_HORIZONTAL,
   HEADER_PADDING_TOP,
 } from '@/constants/layout';
+import { getCouponAvailability, getCouponAvailabilityWindowForToday } from '@/utils/couponAvailability';
 
 const DISCOVERY_SOURCE_OTHER = 'その他';
 
@@ -73,6 +74,19 @@ type StoreCoupon = {
   id: number;
   title?: string;
   description?: string;
+  validUntil?: string | null;
+  maxUsesPerUser?: number | null;
+  weeklyRules?: Array<{ weekday: string; startTime?: string | null; endTime?: string | null }>;
+  usedByUsers?: Array<{ usedCount: number; status?: string; usedAt?: string | null }>;
+  store?: {
+    id: string;
+    name: string;
+    couponStartTime?: string | null;
+    couponEndTime?: string | null;
+    couponWeeklyRules?: Array<{ weekday: string; startTime?: string | null; endTime?: string | null }>;
+    couponSpecialDates?: Array<{ date: string; startTime?: string | null; endTime?: string | null }>;
+    [key: string]: any;
+  };
   [key: string]: any;
 };
 
@@ -163,6 +177,11 @@ export default function StoreDetailScreen() {
       qs.append('storeId', String(normalizedStoreId));
       qs.append('isValid', 'true');
       qs.append('includeStore', 'true');
+      qs.append('includeTimeConfig', 'true');
+      if (user?.id) {
+        qs.append('includeUsage', 'true');
+        qs.append('userId', user.id);
+      }
 
       const response = await apiClient.get<any>(`/api/coupons?${qs.toString()}`);
 
@@ -215,6 +234,46 @@ export default function StoreDetailScreen() {
       setUsingCouponId(null);
     }
   }, [fetchCoupons, user?.id]);
+
+  const getCouponUnavailableReasons = React.useCallback((coupon: StoreCoupon) => {
+    const reasons: string[] = [];
+
+    if (!user?.id) {
+      reasons.push('このクーポンを使うにはログインが必要です。');
+    }
+
+    const availability = getCouponAvailability({
+      couponWeeklyRules: (coupon.weeklyRules as any) ?? [],
+      storeWeeklyRules: (coupon.store?.couponWeeklyRules as any) ?? [],
+      storeSpecialDates: (coupon.store?.couponSpecialDates as any) ?? [],
+      storeDefaultStartTime: coupon.store?.couponStartTime ?? null,
+      storeDefaultEndTime: coupon.store?.couponEndTime ?? null,
+    });
+
+    if (!availability.isAvailable) {
+      reasons.push(availability.message ? `このクーポンは${availability.message}。` : 'このクーポンは現在利用できません。');
+    }
+
+    const usedCount = Array.isArray(coupon.usedByUsers) && coupon.usedByUsers.length > 0
+      ? coupon.usedByUsers[0].usedCount
+      : 0;
+    const maxUsesPerUser = typeof coupon.maxUsesPerUser === 'number' ? coupon.maxUsesPerUser : null;
+    const isUnlimited = maxUsesPerUser === -1;
+    const remainingUses = maxUsesPerUser === null || isUnlimited ? null : Math.max(0, maxUsesPerUser - usedCount);
+
+    if (remainingUses !== null && remainingUses <= 0) {
+      reasons.push('このクーポンは使用回数制限を超えました。');
+    }
+
+    if (coupon.validUntil) {
+      const validUntilDate = new Date(coupon.validUntil);
+      if (!Number.isNaN(validUntilDate.getTime()) && validUntilDate.getTime() < Date.now()) {
+        reasons.push('このクーポンは有効期限が切れています。');
+      }
+    }
+
+    return { reasons, remainingUses };
+  }, [user?.id]);
 
   const openSurveyForCoupon = React.useCallback((coupon: StoreCoupon) => {
     if (!user?.id) {
@@ -334,22 +393,51 @@ export default function StoreDetailScreen() {
         ) : (
         <FlatList<StoreCoupon>
           data={coupons}
-          keyExtractor={(item: StoreCoupon) => String(item.id)}
-          renderItem={({ item }: { item: StoreCoupon }) => (
-            <View style={styles.couponCard}>
-              <Text style={styles.couponName}>{item.title}</Text>
-              <Text style={styles.couponDesc}>{item.description}</Text>
-              <TouchableOpacity
-                style={[styles.useButton, usingCouponId === item.id && styles.useButtonDisabled]}
-                disabled={usingCouponId === item.id || isSubmittingSurvey}
-                onPress={() => openSurveyForCoupon(item)}
-              >
-                <Text style={styles.useButtonText}>
-                  {usingCouponId === item.id ? '使用中...' : 'このクーポンを使用する'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
+          keyExtractor={(item: StoreCoupon, index) => String(item?.id ?? `coupon_${index}`)}
+          renderItem={({ item }: { item: StoreCoupon }) => {
+            const window = getCouponAvailabilityWindowForToday({
+              couponWeeklyRules: (item.weeklyRules as any) ?? [],
+              storeWeeklyRules: (item.store?.couponWeeklyRules as any) ?? [],
+              storeSpecialDates: (item.store?.couponSpecialDates as any) ?? [],
+              storeDefaultStartTime: item.store?.couponStartTime ?? null,
+              storeDefaultEndTime: item.store?.couponEndTime ?? null,
+            });
+            const { reasons, remainingUses } = getCouponUnavailableReasons(item);
+            const canUse = reasons.length === 0;
+
+            return (
+              <View style={styles.couponCard}>
+                <Text style={styles.couponName}>{item.title}</Text>
+                {!!item.description && <Text style={styles.couponDesc}>{item.description}</Text>}
+
+                <View style={styles.couponInfoBox}>
+                  <Text style={styles.couponInfoText}>⏰ 利用時間: {window.windowText}</Text>
+                  <Text style={styles.couponInfoText}>🔁 利用回数: {remainingUses === null ? '無制限' : `残り${remainingUses}回`}</Text>
+                  {item.validUntil ? (
+                    <Text style={styles.couponInfoText}>📅 期限: {new Date(item.validUntil).toLocaleDateString()}</Text>
+                  ) : (
+                    <Text style={styles.couponInfoText}>📅 期限なし</Text>
+                  )}
+                </View>
+
+                {canUse ? (
+                  <TouchableOpacity
+                    style={[styles.useButton, usingCouponId === item.id && styles.useButtonDisabled]}
+                    disabled={usingCouponId === item.id || isSubmittingSurvey}
+                    onPress={() => openSurveyForCoupon(item)}
+                  >
+                    <Text style={styles.useButtonText}>
+                      {usingCouponId === item.id ? '使用中...' : '🎫 このクーポンを使用する'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={styles.couponUnavailableBox}>
+                    <Text style={styles.couponUnavailableText}>{reasons.join('\n')}</Text>
+                  </View>
+                )}
+              </View>
+            );
+          }}
           ListEmptyComponent={<Text style={styles.emptyCoupon}>クーポンはありません</Text>}
         />
         )}
@@ -562,6 +650,36 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 13,
     fontWeight: '700',
+  },
+  couponInfoBox: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginTop: 10,
+    marginBottom: 10,
+  },
+  couponInfoText: {
+    fontSize: 12,
+    color: '#475569',
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  couponUnavailableBox: {
+    backgroundColor: '#fef2f2',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#fecaca',
+  },
+  couponUnavailableText: {
+    fontSize: 13,
+    color: '#b91c1c',
+    fontWeight: '700',
+    lineHeight: 18,
   },
   modalOverlay: {
     flex: 1,

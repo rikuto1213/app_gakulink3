@@ -475,7 +475,7 @@ export default function JobsScreen() {
           <FlatList
             data={filteredJobs}
             renderItem={renderJobCard}
-            keyExtractor={(item) => item.id.toString()}
+            keyExtractor={(item, index) => String(item?.id ?? `job_${index}`)}
             contentContainerStyle={styles.listContent}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#667eea']} />}
             ListHeaderComponent={
@@ -509,7 +509,7 @@ export default function JobsScreen() {
         <FlatList
           data={ads}
           renderItem={renderAdCard}
-          keyExtractor={(item) => item.id.toString()}
+          keyExtractor={(item, index) => String(item?.id ?? `ad_${index}`)}
           contentContainerStyle={styles.listContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#667eea']} />}
           ListHeaderComponent={

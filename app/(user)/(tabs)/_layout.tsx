@@ -24,9 +24,14 @@ const TabIcon = ({
 export default function TabsLayout() {
   return (
     <Tabs
+      detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
         animation: 'fade',
+        freezeOnBlur: false,
+        sceneStyle: {
+          backgroundColor: '#f8fafc',
+        },
         tabBarShowLabel: false,
         tabBarStyle: {
           backgroundColor: '#ffffff',

@@ -201,7 +201,7 @@ export default function StudentScreen() {
       {/* ローディング */}
       {isLoading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#fbbf24" />
+          <ActivityIndicator size="large" color="#16a34a" />
           <Text style={styles.loadingText}>読み込み中...</Text>
         </View>
       ) : (
@@ -217,7 +217,7 @@ export default function StudentScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              colors={['#fbbf24']}
+              colors={['#16a34a']}
             />
           }
           ListEmptyComponent={
@@ -275,11 +275,11 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#92400e',
+    color: '#166534',
   },
   headerSubtitle: {
     fontSize: 14,
-    color: '#92400e',
+    color: '#64748b',
   },
   filterContainer: {
     backgroundColor: '#ffffff',
@@ -300,8 +300,8 @@ const styles = StyleSheet.create({
     borderColor: '#e2e8f0',
   },
   filterChipActive: {
-    backgroundColor: '#34d399', // 緑
-    borderColor: '#059669', // 濃い緑
+    backgroundColor: '#16a34a',
+    borderColor: '#166534',
   },
   filterChipText: {
     fontSize: 13,
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   retryButton: {
-    backgroundColor: '#fbbf24',
+    backgroundColor: '#16a34a',
     paddingHorizontal: 32,
     paddingVertical: 12,
     borderRadius: 10,
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   categoryText: {
     marginTop: 2,
     fontSize: 12,
-    color: '#92400e',
+    color: '#166534',
     fontWeight: '700',
   },
   discountText: {
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     fontSize: 15,
     fontWeight: '800',
-    color: '#92400e',
+    color: '#166534',
   },
   descriptionText: {
     paddingHorizontal: 14,
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     marginHorizontal: 14,
     marginBottom: 14,
-    backgroundColor: '#fbbf24',
+    backgroundColor: '#16a34a',
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
